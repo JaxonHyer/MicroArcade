@@ -52,16 +52,38 @@ class TestSpriteBound(unittest.TestCase):
         from platform_engine import SpriteBoundGame
         game = SpriteBoundGame(); game.start()
         p = game.player
-        p["x"] = 20
-        p["y"] = 70
-        p["vy"] = 0
+        # Stand on the first platform (top y=96) and settle onto it first.
+        p["x"] = 20.0
+        p["y"] = 84.0
+        p["vy"] = 0.0
+        game.step(1/60, {})
+        self.assertTrue(p["ground"])
+        self.assertGreater(game.coyote, 0.0)
+
+        # Now jump while grounded, moving right.
         game.step(1/60, {"right": True, "a_just": True})
         self.assertGreater(p["vx"], 0)
         self.assertLess(p["vy"], 0)
+        self.assertEqual(game.coyote, 0.0)
 
         p["y"] = -20
         game.step(1/60, {"right": True})
         self.assertLess(game.camera, 0)
+
+    def test_no_midair_rejump(self):
+        # A jump consumes coyote time; pressing A again while airborne must not hop.
+        from platform_engine import SpriteBoundGame
+        game = SpriteBoundGame(); game.start()
+        p = game.player
+        p["x"] = 20.0
+        p["y"] = 84.0
+        p["vy"] = 0.0
+        game.step(1/60, {})  # land -> coyote granted
+        game.step(1/60, {"a_just": True})  # first jump, consumes coyote
+        self.assertLess(p["vy"], 0)
+        vy_after_jump = p["vy"]
+        game.step(1/60, {"a_just": True})  # still airborne, no coyote left
+        self.assertGreater(p["vy"], vy_after_jump)  # gravity, not a reset to JUMP_VY
 
     def test_all_three_levels_and_victory(self):
         from platform_engine import SpriteBoundGame
@@ -85,6 +107,52 @@ class TestSpriteBound(unittest.TestCase):
             self.assertIn("goal", kinds)
             self.assertIn("spring", kinds)
             self.assertIn("vanish", kinds)
+
+    def test_pause_resume_and_retry(self):
+        from platform_engine import SpriteBoundGame
+        game = SpriteBoundGame(); game.start()
+        game.step(1/60, {"menu_just": True})
+        self.assertEqual(game.state, "paused")
+        game.step(1/60, {"menu_just": True})
+        self.assertEqual(game.state, "playing")
+        game.step(1/60, {"menu_just": True})  # pause again
+        game.step(1/60, {"a_just": True})      # A retries
+        self.assertEqual(game.state, "playing")
+
+    def test_fall_resets_level_and_counts(self):
+        from platform_engine import SpriteBoundGame
+        game = SpriteBoundGame(); game.start()
+        game.level = 1
+        game.reset_level()
+        game.player["y"] = 200.0
+        game.step(1/60, {})
+        self.assertGreaterEqual(game.falls, 1)
+        self.assertEqual(game.level, 1)
+        self.assertEqual(game.camera, 0.0)
+
+    def test_vanish_platform_disappears_when_stood_on(self):
+        from platform_engine import SpriteBoundGame
+        game = SpriteBoundGame(); game.start()
+        vanish = next(p for p in game.platforms if p["kind"] == "vanish")
+        p = game.player
+        p["x"] = float(vanish["x"])
+        p["y"] = float(vanish["y"]) - p["h"]
+        p["vy"] = 0.0
+        for _ in range(40):  # > 0.55s at 60fps
+            game.step(1/60, {})
+        self.assertTrue(vanish["gone"])
+
+    def test_spring_launches_and_is_single_use(self):
+        from platform_engine import SpriteBoundGame
+        game = SpriteBoundGame(); game.start()
+        spring = next(p for p in game.platforms if p["kind"] == "spring")
+        p = game.player
+        p["x"] = float(spring["x"])
+        p["y"] = float(spring["y"]) - p["h"]
+        p["vy"] = 0.0
+        game.step(1/60, {})
+        self.assertTrue(spring["used"])
+        self.assertLess(p["vy"], 0)
 
     def test_renderer_three_hundred_frames(self):
         from platform_engine import SpriteBoundGame

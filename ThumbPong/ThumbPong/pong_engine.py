@@ -2,10 +2,13 @@
 
 import math
 import random
-from themes import PU_COLORS, GOLD, WHITE
+from themes import PU_COLORS, GOLD, WHITE, THEMES
 
 SCREEN_W = 128
 SCREEN_H = 128
+
+# Valid match-winning scores, cycled from the Options menu.
+WIN_SCORES = (5, 7, 11)
 
 COURT_TOP = 15
 COURT_BOTTOM = 125
@@ -127,11 +130,13 @@ class PongGame:
         self.pause_idx = 0
         self.opt_idx = 0
 
-        # Settings synced from storage
-        self.theme_idx = storage.get("theme_idx")
-        self.difficulty = storage.get("difficulty")
-        self.win_score = storage.get("win_score")
-        self.best_rally = storage.get("best_rally")
+        # Settings synced from storage (clamped against corrupted/out-of-range saves)
+        self.theme_idx = int(storage.get("theme_idx")) % len(THEMES)
+        self.difficulty = max(0, min(len(DIFFICULTY_NAMES) - 1, int(storage.get("difficulty"))))
+        self.win_score = int(storage.get("win_score"))
+        if self.win_score not in WIN_SCORES:
+            self.win_score = WIN_SCORES[1]
+        self.best_rally = max(0, int(storage.get("best_rally")))
 
         # Match entities
         self.p1 = Paddle(P1_X)
@@ -386,8 +391,9 @@ class PongGame:
         if self.state == "playing" and self.rally > self.max_match_rally:
             self.max_match_rally = self.rally
         if self.state == "playing" and self.rally > self.best_rally:
+            # Track in-memory only; flushed to flash once via save_all() on exit
+            # to avoid a save write on every record-breaking rally hit.
             self.best_rally = self.rally
-            self.storage.set("best_rally", self.best_rally)
 
         smash = paddle.smash_window > 0.0
         if smash:
@@ -444,8 +450,9 @@ class PongGame:
                 self.ah.pulse_led(pad_col, 120)
 
     def _on_goal(self, scorer, theme, respawn_if_empty=True):
-        if self.state == "title":
-            # Attract demo keeps rallying infinitely
+        if self.state != "playing":
+            # Attract demo (title) and menu overlays (options) keep rallying
+            # infinitely without ever scoring or flipping state.
             if respawn_if_empty and len(self.balls) == 0:
                 self.serve_dir = -1 if scorer == 1 else 1
                 self._spawn_serve_ball(immediate=True)

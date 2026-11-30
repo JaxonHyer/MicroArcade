@@ -23,13 +23,15 @@ class MotoGame:
         self.best_times = [0] * LEVEL_COUNT
         self.unlocked_level = 0
         if storage:
-            self.assist_mode = storage.get("assist_mode")
-            self.theme_idx = storage.get("theme_idx")
+            # Clamp against corrupted/out-of-range saves so indexing (e.g. the
+            # theme palette) never raises.
+            self.assist_mode = max(0, min(2, int(storage.get("assist_mode"))))
+            self.theme_idx = max(0, min(2, int(storage.get("theme_idx"))))
             self.sound_on = bool(storage.get("sound_on"))
             self.rumble_on = bool(storage.get("rumble_on"))
             self.show_times = bool(storage.get("show_times"))
-            self.unlocked_level = storage.get("unlocked_level")
-            self.best_times = [storage.get("best_%02d" % i) for i in range(LEVEL_COUNT)]
+            self.unlocked_level = max(0, min(LEVEL_COUNT - 1, int(storage.get("unlocked_level"))))
+            self.best_times = [max(0, int(storage.get("best_%02d" % i))) for i in range(LEVEL_COUNT)]
         self.level = None
         self.reset_level()
 
@@ -89,7 +91,10 @@ class MotoGame:
             hw = hazard["w"]
             ground = self.terrain_height(hx+hw*0.5)
             if px+9 >= hx and px-9 <= hx+hw:
-                if py+12 >= ground-8 and py < ground:
+                # A grounded player's collision bottom rests at ground-11, so the
+                # trigger line must be ground-11 (not ground-8) for spikes/crates
+                # to actually catch a rider driving over them on flat terrain.
+                if py+12 >= ground-11 and py < ground:
                     if hazard["kind"] in ("spikes", "crate"):
                         return True
                     if hazard["kind"] == "oil":

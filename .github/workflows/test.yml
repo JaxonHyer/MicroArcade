@@ -1,0 +1,22 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  unittest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Run ThumbPong tests
+        run: python3 -m unittest discover -s ThumbPong/tests -v
+      - name: Run Micro-Moto tests
+        run: python3 -m unittest discover -s Micro-Moto/tests -v
+      - name: Run SpriteBound tests
+        run: python3 -m unittest discover -s SpriteBound/tests -v
+      - name: Compile-check all game sources and tools
+        run: python3 -m compileall -q ThumbPong/ThumbPong Micro-Moto/game SpriteBound/game tools

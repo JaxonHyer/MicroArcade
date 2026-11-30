@@ -135,6 +135,61 @@ class TestMicroMoto(unittest.TestCase):
         game.step(1/60, {"b_just": True})
         self.assertEqual(store.get("assist_mode"), 0)
 
+    def test_generated_levels_keep_entities_in_bounds(self):
+        from level_catalog import get_level, LEVEL_COUNT
+        for i in range(5, LEVEL_COUNT):
+            level = get_level(i)
+            length = level["length"]
+            self.assertTrue(level["terrain"])
+            self.assertLess(level["finish"], length)
+            for cp in level["checkpoints"]:
+                self.assertLess(cp, level["finish"])
+            for hazard in level["hazards"]:
+                self.assertGreaterEqual(hazard["x"], 0)
+                self.assertLess(hazard["x"] + hazard["w"], length)
+
+    def test_crash_on_extreme_angle(self):
+        from moto_engine import MotoGame
+        import math
+        game = MotoGame(); game.start_level(0)
+        game.player["angle"] = 3.0  # > 2.20 rad normalized
+        game.step(1/60, {})
+        self.assertEqual(game.state, "crashed")
+
+    def test_spike_hazard_crashes_grounded_player(self):
+        # Regression: a rider driving over a spike on flat terrain must crash.
+        from moto_engine import MotoGame
+        game = MotoGame(); game.start_level(0)
+        game.player["x"] = 210.0  # level 0 spike location
+        game.step(1/60, {})
+        self.assertEqual(game.state, "crashed")
+
+    def test_best_time_and_unlock_persist_across_reload(self):
+        from storage import SaveStore
+        from moto_engine import MotoGame
+        store = SaveStore()
+        game = MotoGame(store); game.start_level(0)
+        game.elapsed = 25.0
+        game.player["x"] = game.level["finish"]
+        game.step(1/60, {})
+        self.assertEqual(game.state, "complete")
+        store.save_all()
+
+        reloaded = MotoGame(SaveStore())
+        self.assertEqual(reloaded.unlocked_level, 1)
+        self.assertEqual(reloaded.best_times[0], game.best_times[0])
+
+    def test_corrupted_save_values_are_clamped(self):
+        from storage import SaveStore
+        from moto_engine import MotoGame
+        self.emu.saved["theme_idx"] = 9
+        self.emu.saved["assist_mode"] = 9
+        self.emu.saved["unlocked_level"] = 999
+        game = MotoGame(SaveStore())
+        self.assertEqual(game.theme_idx, 2)
+        self.assertEqual(game.assist_mode, 2)
+        self.assertEqual(game.unlocked_level, 49)
+
     def test_renderer_300_frames_across_menu_and_riding(self):
         from moto_engine import MotoGame
         from renderer import Renderer

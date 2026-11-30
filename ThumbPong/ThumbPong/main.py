@@ -7,10 +7,8 @@ import engine_io
 from themes import THEMES, get_theme
 from storage import SaveStore
 from audio_haptics import AudioHaptics
-from pong_engine import PongGame, DIFFICULTY_NAMES
+from pong_engine import PongGame, DIFFICULTY_NAMES, WIN_SCORES
 from renderer import Renderer
-
-WIN_SCORES = (5, 7, 11)
 
 
 def button_pressed(name):
