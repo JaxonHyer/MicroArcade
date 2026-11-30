@@ -3,7 +3,7 @@
 import math
 import random
 import engine_draw
-from themes import THEMES, PU_COLORS, WHITE, BLACK, GOLD, DANGER_RED, lerp_color, get_theme
+from themes import THEMES, PU_COLORS, WHITE, BLACK, GOLD, lerp_color, get_theme
 from pong_engine import (
     SCREEN_W,
     SCREEN_H,

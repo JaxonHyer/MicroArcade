@@ -3,6 +3,11 @@
 W = 128
 H = 128
 
+# Grace period after leaving a platform during which A still jumps (coyote time).
+COYOTE_TIME = 0.08
+JUMP_VY = -112.0
+SPRING_VY = -155.0
+
 LEVELS = (
     ("SUNSET STEPS", (250, 86, 45), 470),
     ("GLASS GARDEN", (50, 170, 230), 540),
@@ -39,6 +44,7 @@ class SpriteBoundGame:
         self.camera = 0.0
         self.elapsed = 0.0
         self.complete_timer = 0.0
+        self.coyote = 0.0
         self.message = ""
 
     def start(self):
@@ -85,6 +91,7 @@ class SpriteBoundGame:
 
         p = self.player
         p["ground"] = False
+        self.coyote = max(0.0, self.coyote - dt)
         move = 0
         if inp.get("left"):
             move -= 1
@@ -96,9 +103,10 @@ class SpriteBoundGame:
             p["vx"] *= 0.78
         p["vx"] = max(-85.0, min(85.0, p["vx"]))
 
-        if inp.get("a_just") and p["vy"] >= -20.0:
-            # Coyote/jump feel: A always jumps if recently or currently on a support.
-            p["vy"] = -112.0
+        # Jump only from a support or within coyote time; prevents mid-air hops.
+        if inp.get("a_just") and self.coyote > 0.0:
+            p["vy"] = JUMP_VY
+            self.coyote = 0.0
 
         p["vy"] += 255.0 * dt
         p["x"] += p["vx"] * dt
@@ -120,11 +128,13 @@ class SpriteBoundGame:
                     if p["x"] + p["w"] > plat["x"] and p["x"] < plat["x"] + plat["w"]:
                         p["y"] = plat["y"] - p["h"]
                         if plat["kind"] == "spring":
-                            p["vy"] = -155.0
+                            p["vy"] = SPRING_VY
                             plat["used"] = True
                             self.message = "BOING!"
                         else:
                             p["vy"] = 0.0
+                            # Grant coyote time on a normal landing (not a spring launch).
+                            self.coyote = COYOTE_TIME
                         p["ground"] = True
                         if plat["kind"] == "vanish":
                             plat["vanish"] += dt

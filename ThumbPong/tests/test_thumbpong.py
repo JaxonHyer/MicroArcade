@@ -394,6 +394,107 @@ class TestThumbPongGameplayAndRender(unittest.TestCase):
             self.assertNotIn("nan", str(ball.x).lower())
             self.assertNotIn("nan", str(ball.y).lower())
 
+    def test_options_screen_does_not_score_or_flip_state(self):
+        # Regression: the live attract demo behind the Options menu must not
+        # accumulate scores or flip to gameover.
+        state, _, _ = install_mock_engine()
+        from themes import get_theme, THEMES
+        from storage import SaveStore
+        from audio_haptics import AudioHaptics
+        from pong_engine import PongGame
+
+        game = PongGame(SaveStore(), AudioHaptics(True, True))
+        game.state = "options"
+        theme = get_theme(0)
+        for _ in range(12):
+            game._on_goal(1, theme)
+        self.assertEqual(game.state, "options")
+        self.assertEqual(game.score1, 0)
+        self.assertEqual(game.score2, 0)
+
+        # But a real playing match still scores normally.
+        game.start_match("1p")
+        game._on_goal(1, theme)
+        self.assertEqual(game.score1, 1)
+
+    def test_shield_consumed_on_goal_and_no_score(self):
+        state, _, _ = install_mock_engine()
+        from themes import get_theme
+        from storage import SaveStore
+        from audio_haptics import AudioHaptics
+        from pong_engine import PongGame, Ball, COURT_LEFT, COURT_MID_Y, BALL_RADIUS
+
+        game = PongGame(SaveStore(), AudioHaptics(True, True))
+        game.start_match("1p")
+        game.serve_timer = 0.0
+        game.p1.shield = True
+        # Ball heading straight into P1's left goal, clear of the paddle.
+        game.balls = [Ball(COURT_LEFT + BALL_RADIUS + 3.0, COURT_MID_Y - 50.0, -200.0, 0.0, 200.0)]
+        for _ in range(8):
+            game.step_simulation(1.0 / 60.0, {}, get_theme(0))
+        self.assertFalse(game.p1.shield)
+        self.assertEqual(game.score2, 0)  # shield blocked the goal
+
+    def test_powerup_expires_after_ttl(self):
+        state, _, _ = install_mock_engine()
+        from themes import get_theme
+        from storage import SaveStore
+        from audio_haptics import AudioHaptics
+        from pong_engine import PongGame, PowerUpOrb
+
+        game = PongGame(SaveStore(), AudioHaptics(True, True))
+        game.start_match("arcade")
+        game.serve_timer = 0.0
+        game.powerups = [PowerUpOrb(64.0, 64.0, "big")]
+        game.powerups[0].age = game.powerups[0].ttl - 0.001
+        for _ in range(4):
+            game.step_simulation(1.0 / 60.0, {}, get_theme(0))
+        self.assertEqual(len(game.powerups), 0)
+
+    def test_2p_paddle_controls_are_independent(self):
+        state, _, _ = install_mock_engine()
+        from themes import get_theme
+        from storage import SaveStore
+        from audio_haptics import AudioHaptics
+        from pong_engine import PongGame
+
+        game = PongGame(SaveStore(), AudioHaptics(True, True))
+        game.start_match("2p")
+        game.p1.y = 70.0
+        game.p2.y = 70.0
+
+        base_inp = {"up": False, "down": False, "a": False, "b": False,
+                    "a_just": False, "b_just": False, "rb": False,
+                    "lb_just": False, "rb_just": False}
+        y1 = game.p1.y
+        y2 = game.p2.y
+        for _ in range(5):
+            inp = dict(base_inp, up=True)
+            game.step_simulation(1.0 / 60.0, inp, get_theme(0))
+        self.assertLess(game.p1.y, y1)      # P1 (D-Pad) moved up
+        self.assertEqual(game.p2.y, y2)     # P2 (A/B) idle
+
+        y2 = game.p2.y
+        for _ in range(5):
+            inp = dict(base_inp, a=True)
+            game.step_simulation(1.0 / 60.0, inp, get_theme(0))
+        self.assertLess(game.p2.y, y2)      # P2 (A) moved up
+
+    def test_corrupted_save_values_are_clamped(self):
+        state, _, _ = install_mock_engine()
+        state["saved"]["difficulty"] = 9
+        state["saved"]["win_score"] = 0
+        state["saved"]["theme_idx"] = 5
+        from themes import THEMES
+        from storage import SaveStore
+        from audio_haptics import AudioHaptics
+        from pong_engine import PongGame
+
+        game = PongGame(SaveStore(), AudioHaptics(True, True))
+        self.assertEqual(game.difficulty, 3)            # clamped to max index
+        self.assertEqual(game.win_score, 7)             # invalid -> default
+        self.assertEqual(game.theme_idx, 5 % len(THEMES))  # wrapped
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -62,5 +62,5 @@ A vibrant, full-color Pong remake built specifically for the **TinyCircuits Thum
 A unit & simulation test suite (with mocked `engine_*` modules and binary asset validators for `icon.bmp` and `sfx/*.wav`) is included:
 
 ```bash
-python3 -m unittest discover -s tests -v
+python3 -m unittest discover -s ThumbPong/tests -v
 ```
