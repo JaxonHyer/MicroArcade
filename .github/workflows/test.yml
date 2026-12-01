@@ -12,11 +12,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.x"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
       - name: Run ThumbPong tests
         run: python3 -m unittest discover -s ThumbPong/tests -v
       - name: Run Micro-Moto tests
         run: python3 -m unittest discover -s Micro-Moto/tests -v
       - name: Run SpriteBound tests
         run: python3 -m unittest discover -s SpriteBound/tests -v
+      - name: Run Dig-Dug tests (unit + headless official Thumby Color IDE emulator)
+        run: python3 -m unittest discover -s Dig-Dug/tests -v
       - name: Compile-check all game sources and tools
-        run: python3 -m compileall -q ThumbPong/ThumbPong Micro-Moto/game SpriteBound/game tools
+        run: python3 -m compileall -q ThumbPong/ThumbPong Micro-Moto/game SpriteBound/game Dig-Dug/game Dig-Dug/tools tools

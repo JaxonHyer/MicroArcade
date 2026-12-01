@@ -11,6 +11,7 @@ folder you copy onto the Thumby Color's `/Games/` filesystem.
 | [ThumbPong](ThumbPong/README.md) | Pong | 1P vs AI (4 difficulties), 2P local, Arcade power-ups, 5 themes, SFX + haptics |
 | [Micro-Moto](Micro-Moto/README.md) | Motorcycle platformer | 50-level roadmap, physics, ramps, checkpoints, hazards |
 | [SpriteBound](SpriteBound/README.md) | Vertical platformer | 3 hand-authored stages, springs / vanishing / summit platforms |
+| [Dig-Dug](Dig-Dug/README.md) | Arcade action / maze digger | Authentic 1982 Namco mechanics, Pooka & Fygar AI, rocks, veggies, walk-synced music, official WASM headless emulator |
 
 ## Repository layout
 
@@ -18,27 +19,28 @@ folder you copy onto the Thumby Color's `/Games/` filesystem.
 ThumbPong/          game sources (ThumbPong/), tests (tests/), asset generator (tools/)
 Micro-Moto/         game sources (game/), tests (tests/)
 SpriteBound/        game sources (game/), tests (tests/)
+Dig-Dug/            game sources (game/), official headless emulator (emulator/), tests (tests/), asset generator (tools/)
 tools/              shared headless Thumby Color emulator + icon generator
 ```
 
-Each game's runtime folder (`ThumbPong/`, `Micro-Moto/game/`, `SpriteBound/game/`)
+Each game's runtime folder (`ThumbPong/`, `Micro-Moto/game/`, `SpriteBound/game/`, `Dig-Dug/game/`)
 is what you copy to `/Games/<GameName>/` on the device.
 
 ## Running the tests
 
-All three suites use a headless mock of the Thumby Color engine (no hardware
-required). Run them from the repository root:
+Run all test suites from the repository root:
 
 ```bash
 python3 -m unittest discover -s ThumbPong/tests -v
 python3 -m unittest discover -s Micro-Moto/tests -v
 python3 -m unittest discover -s SpriteBound/tests -v
+python3 -m unittest discover -s Dig-Dug/tests -v
 ```
 
 Or run everything at once:
 
 ```bash
-for t in ThumbPong/tests Micro-Moto/tests SpriteBound/tests; do
+for t in ThumbPong/tests Micro-Moto/tests SpriteBound/tests Dig-Dug/tests; do
   python3 -m unittest discover -s "$t" -v
 done
 ```
