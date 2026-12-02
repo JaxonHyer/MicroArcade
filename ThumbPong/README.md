@@ -59,7 +59,7 @@ A vibrant, full-color Pong remake built specifically for the **TinyCircuits Thum
 
 ## Running Tests Locally
 
-A unit & simulation test suite (with mocked `engine_*` modules and binary asset validators for `icon.bmp` and `sfx/*.wav`) is included:
+A unit & simulation test suite (with mocked `engine_*` modules and binary asset validators for `icon.bmp` and `sfx/*.wav`) is included. When Node.js and the vendored Dig-Dug official emulator are available, it also runs collision regressions in Thumby Color MicroPython; otherwise those emulator tests are skipped:
 
 ```bash
 python3 -m unittest discover -s ThumbPong/tests -v
