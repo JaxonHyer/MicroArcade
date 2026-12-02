@@ -362,7 +362,8 @@ class PongGame:
                 self.balls.append(nb)
         elif kind == "fast":
             ball.speed = min(MAX_BALL_SPEED, ball.speed * 1.28)
-            norm = math.hypot(ball.vx, ball.vy) or 1.0
+            # Thumby Color's MicroPython math module does not provide hypot.
+            norm = math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy) or 1.0
             ball.vx = (ball.vx / norm) * ball.speed
             ball.vy = (ball.vy / norm) * ball.speed
             ball.is_smash = True
@@ -409,7 +410,7 @@ class PongGame:
         ball.vy = math.sin(angle) * ball.speed + paddle.vy * 0.22
 
         # Re-normalize velocity to exact ball.speed while preserving angle
-        mag = math.hypot(ball.vx, ball.vy)
+        mag = math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy)
         if mag > 0.001:
             ball.vx = (ball.vx / mag) * ball.speed
             ball.vy = (ball.vy / mag) * ball.speed
