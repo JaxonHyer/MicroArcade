@@ -10,7 +10,7 @@ folder you copy onto the Thumby Color's `/Games/` filesystem.
 | --- | --- | --- |
 | [ThumbPong](ThumbPong/README.md) | Pong | 1P vs AI (4 difficulties), 2P local, Arcade power-ups, 5 themes, SFX + haptics |
 | [Micro-Moto](Micro-Moto/README.md) | Motorcycle platformer | 50-level roadmap, physics, ramps, checkpoints, hazards |
-| [SpriteBound](SpriteBound/README.md) | Vertical platformer | 3 hand-authored stages, springs / vanishing / summit platforms |
+| [SpriteBound](SpriteBound/README.md) | Vertical platformer | 3 themed stages, 40 pre-generated BMP assets, gems, stompable enemies, moving / crumbling / spring platforms, coyote time + jump buffering, particles, SFX + haptics |
 | [Dig-Dug](Dig-Dug/README.md) | Arcade action / maze digger | Authentic 1982 Namco mechanics, Pooka & Fygar AI, rocks, veggies, walk-synced music, official WASM headless emulator |
 
 ## Repository layout
@@ -18,12 +18,12 @@ folder you copy onto the Thumby Color's `/Games/` filesystem.
 ```
 ThumbPong/          game sources (ThumbPong/), tests (tests/), asset generator (tools/)
 Micro-Moto/         game sources (game/), tests (tests/)
-SpriteBound/        game sources (game/), tests (tests/)
+SpriteBound/        game sources (SpriteBound/), pre-generated BMP/WAV assets, tests (tests/), asset builder (tools/)
 Dig-Dug/            game sources (game/), official headless emulator (emulator/), tests (tests/), asset generator (tools/)
 tools/              shared headless Thumby Color emulator + icon generator
 ```
 
-Each game's runtime folder (`ThumbPong/`, `Micro-Moto/game/`, `SpriteBound/game/`, `Dig-Dug/game/`)
+Each game's runtime folder (`ThumbPong/`, `Micro-Moto/game/`, `SpriteBound/SpriteBound/`, `Dig-Dug/game/`)
 is what you copy to `/Games/<GameName>/` on the device.
 
 ## Running the tests
@@ -48,10 +48,11 @@ done
 ## Building launcher icons
 
 ```bash
-python3 tools/generate_thumby_icon.py SpriteBound/game/icon.bmp
 python3 tools/generate_thumby_icon.py Micro-Moto/game/icon.bmp
-# ThumbPong also ships an asset generator for its icon + SFX:
+# SpriteBound, ThumbPong and Dig-Dug also ship asset builders for icons, art and SFX:
+python3 SpriteBound/tools/generate_assets.py
 python3 ThumbPong/tools/generate_assets.py
+python3 Dig-Dug/tools/generate_assets.py
 ```
 
 ## Requirements
