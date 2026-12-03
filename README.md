@@ -12,6 +12,25 @@ folder you copy onto the Thumby Color's `/Games/` filesystem.
 | [Micro-Moto](Micro-Moto/README.md) | Motorcycle platformer | 50-level roadmap, physics, ramps, checkpoints, hazards |
 | [SpriteBound](SpriteBound/README.md) | Vertical platformer | 3 hand-authored stages, springs / vanishing / summit platforms |
 
+## Web Emulator
+
+Open [`index.html`](index.html) in any modern browser to play any game in the
+library on a 128×128 Thumby Color emulator — no hardware or install required.
+Pick a cartridge, and the page mounts the game onto the official TinyCircuits
+MicroPython/WASM runtime (bundled in [`vendor/`](vendor/)) and renders it to a
+canvas, with keyboard and touch controls.
+
+```bash
+# Serve the repo root over HTTP (the emulator fetches game files + the WASM
+# runtime, so it needs to run from a server, not file://):
+python3 -m http.server 8000
+# then open http://localhost:8000/
+```
+
+The emulator is verified headlessly with `node tests/run_emulator_tests.mjs`
+(boots every game, checks rendering and input) and `tests/test_web_emulator.py`
+(static manifest/wiring checks).
+
 ## Repository layout
 
 ```

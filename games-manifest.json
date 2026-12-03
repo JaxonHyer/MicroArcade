@@ -1,0 +1,47 @@
+{
+  "ThumbPong": {
+    "dir": "ThumbPong/ThumbPong",
+    "files": [
+      "main.py",
+      "themes.py",
+      "storage.py",
+      "audio_haptics.py",
+      "pong_engine.py",
+      "renderer.py",
+      "manifest.ini",
+      "icon.bmp",
+      "sfx/menu_move.wav",
+      "sfx/menu_ok.wav",
+      "sfx/paddle_l.wav",
+      "sfx/paddle_r.wav",
+      "sfx/powerup.wav",
+      "sfx/score.wav",
+      "sfx/smash.wav",
+      "sfx/wall.wav",
+      "sfx/win.wav"
+    ]
+  },
+  "Micro-Moto": {
+    "dir": "Micro-Moto/game",
+    "files": [
+      "main.py",
+      "moto_engine.py",
+      "level_catalog.py",
+      "renderer.py",
+      "storage.py",
+      "audio_haptics.py",
+      "manifest.ini",
+      "icon.bmp"
+    ]
+  },
+  "SpriteBound": {
+    "dir": "SpriteBound/game",
+    "files": [
+      "main.py",
+      "platform_engine.py",
+      "renderer.py",
+      "manifest.ini",
+      "icon.bmp"
+    ]
+  }
+}

@@ -19,17 +19,46 @@ def read_inputs():
     }
 
 
-def run():
+# Web-emulator components (module-level so the browser can drive one frame at
+# a time via emu_setup()/emu_tick() without entering the infinite run loop).
+_game = None
+_renderer = None
+
+
+def _create():
+    global _game, _renderer
     engine.fps_limit(60)
-    game = SpriteBoundGame()
-    renderer = Renderer()
+    _game = SpriteBoundGame()
+    _renderer = Renderer()
+
+
+def _frame():
+    dt = engine.dt()
+    if dt <= 0 or dt > 0.08:
+        dt = 1.0 / 60.0
+    inp = read_inputs()
+    _game.step(dt, inp)
+    _renderer.render(_game)
+
+
+def run():
+    _create()
     while True:
         if engine.tick():
-            dt = engine.dt()
-            if dt <= 0 or dt > 0.08:
-                dt = 1.0/60.0
-            inp = read_inputs()
-            game.step(dt, inp)
-            renderer.render(game)
+            _frame()
 
-run()
+
+# Web emulator hooks: the browser imports this module (so __name__ != "__main__"
+# and run() does not auto-start) then drives frames via emu_tick().
+def emu_setup():
+    _create()
+
+
+def emu_tick():
+    while not engine.tick():
+        pass
+    _frame()
+
+
+if __name__ == "__main__":
+    run()

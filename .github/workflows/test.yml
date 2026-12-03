@@ -18,5 +18,9 @@ jobs:
         run: python3 -m unittest discover -s Micro-Moto/tests -v
       - name: Run SpriteBound tests
         run: python3 -m unittest discover -s SpriteBound/tests -v
+      - name: Run web emulator static tests
+        run: python3 -m unittest discover -s tests -v
       - name: Compile-check all game sources and tools
         run: python3 -m compileall -q ThumbPong/ThumbPong Micro-Moto/game SpriteBound/game tools
+      - name: Run headless WASM emulator tests
+        run: node tests/run_emulator_tests.mjs

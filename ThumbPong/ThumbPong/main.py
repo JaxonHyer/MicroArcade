@@ -204,54 +204,86 @@ def handle_gameover(game, inp, ah):
         game.start_attract_demo()
 
 
-def run():
-    engine.fps_limit(60)
-    store = SaveStore()
-    ah = AudioHaptics(
-        sound_on=bool(store.get("sound_on")),
-        rumble_on=bool(store.get("rumble_on")),
-    )
-    game = PongGame(store, ah)
-    renderer = Renderer()
+# Web-emulator components (module-level so the browser can drive one frame
+# at a time via emu_setup()/emu_tick() without entering the infinite run loop).
+_store = None
+_ah = None
+_game = None
+_renderer = None
 
+
+def _create():
+    global _store, _ah, _game, _renderer
+    engine.fps_limit(60)
+    _store = SaveStore()
+    _ah = AudioHaptics(
+        sound_on=bool(_store.get("sound_on")),
+        rumble_on=bool(_store.get("rumble_on")),
+    )
+    _game = PongGame(_store, _ah)
+    _renderer = Renderer()
+
+
+def _frame():
+    store, ah, game, renderer = _store, _ah, _game, _renderer
+    dt = engine.dt()
+    if dt <= 0.0 or dt > 0.08:
+        dt = 1.0 / 60.0
+
+    ah.update(dt * 1000.0)
+    inp = read_inputs()
+    theme = get_theme(game.theme_idx)
+
+    running = True
+    if game.state == "title":
+        running = handle_title(game, inp, store, ah)
+        if running:
+            game.step_simulation(dt, inp, theme)
+    elif game.state == "options":
+        handle_options(game, inp, store, ah)
+        game.step_simulation(dt, inp, theme)
+    elif game.state == "playing":
+        if inp["menu_just"]:
+            ah.stop_rumble()
+            ah.play("menu_ok")
+            game.pause_idx = 0
+            game.state = "paused"
+        else:
+            game.step_simulation(dt, inp, theme)
+    elif game.state == "paused":
+        handle_pause(game, inp, store, ah)
+    elif game.state == "gameover":
+        handle_gameover(game, inp, ah)
+        game.step_simulation(dt, inp, theme)
+
+    if running:
+        renderer.render(game)
+    return running
+
+
+def run():
+    _create()
     running = True
     try:
         while running:
             if engine.tick():
-                dt = engine.dt()
-                if dt <= 0.0 or dt > 0.08:
-                    dt = 1.0 / 60.0
-
-                ah.update(dt * 1000.0)
-                inp = read_inputs()
-                theme = get_theme(game.theme_idx)
-
-                if game.state == "title":
-                    running = handle_title(game, inp, store, ah)
-                    if running:
-                        game.step_simulation(dt, inp, theme)
-                elif game.state == "options":
-                    handle_options(game, inp, store, ah)
-                    game.step_simulation(dt, inp, theme)
-                elif game.state == "playing":
-                    if inp["menu_just"]:
-                        ah.stop_rumble()
-                        ah.play("menu_ok")
-                        game.pause_idx = 0
-                        game.state = "paused"
-                    else:
-                        game.step_simulation(dt, inp, theme)
-                elif game.state == "paused":
-                    handle_pause(game, inp, store, ah)
-                elif game.state == "gameover":
-                    handle_gameover(game, inp, ah)
-                    game.step_simulation(dt, inp, theme)
-
-                if running:
-                    renderer.render(game)
+                running = _frame()
     finally:
-        store.save_all()
-        ah.cleanup()
+        _store.save_all()
+        _ah.cleanup()
 
 
-run()
+# Web emulator hooks: the browser imports this module (so __name__ != "__main__"
+# and run() does not auto-start) then drives frames via emu_tick().
+def emu_setup():
+    _create()
+
+
+def emu_tick():
+    while not engine.tick():
+        pass
+    _frame()
+
+
+if __name__ == "__main__":
+    run()
