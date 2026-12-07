@@ -26,4 +26,4 @@ jobs:
       - name: Run PAC-MAN tests (unit + headless official Thumby Color IDE emulator)
         run: python3 -m unittest discover -s Pacman/tests -v
       - name: Compile-check all game sources and tools
-        run: python3 -m compileall -q ThumbPong/ThumbPong Micro-Moto/game SpriteBound/SpriteBound SpriteBound/tools Dig-Dug/game Dig-Dug/tools Pacman/Pacman Pacman/tools tools
+        run: python3 -m compileall -q ThumbPong/ThumbPong Micro-Moto/Micro-Moto SpriteBound/SpriteBound SpriteBound/tools Dig-Dug/game Dig-Dug/tools Pacman/Pacman Pacman/tools tools

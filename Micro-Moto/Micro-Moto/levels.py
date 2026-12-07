@@ -1,0 +1,354 @@
+# Hand-authored Moto X3M-style stunt courses for Micro Moto.
+# Terrain is a polyline of (x, y) points in screen-space (y grows downward).
+# Gaps are x-ranges with no ground (pits). Hazards:
+#   {"t": "spike", "x", "w", "y"}  -- ground strip, y resolved at load
+#   {"t": "mine", "x", "y"}        -- sits on ground, y resolved at load
+#   {"t": "saw", "x", "y0", "y1", "sp"} -- oscillating blade (absolute y)
+
+import math
+
+LEVEL_COUNT = 10
+
+
+def _ground_at_raw(points, gaps, x):
+    for g0, g1 in gaps:
+        if g0 <= x < g1:
+            return None
+    if x <= points[0][0]:
+        return points[0][1]
+    if x >= points[-1][0]:
+        return points[-1][1]
+    for i in range(len(points) - 1):
+        x0, y0 = points[i]
+        x1, y1 = points[i + 1]
+        if x0 <= x <= x1:
+            if x1 == x0:
+                return y0
+            t = (x - x0) / (x1 - x0)
+            return y0 + (y1 - y0) * t
+    return points[-1][1]
+
+
+def ground_at(level, x):
+    return _ground_at_raw(level["points"], level["gaps"], x)
+
+
+def slope_at(level, x):
+    a = ground_at(level, x - 4.0)
+    b = ground_at(level, x + 4.0)
+    if a is None and b is None:
+        return None
+    if a is None:
+        a = b
+    if b is None:
+        b = a
+    return (b - a) / 8.0
+
+
+def _lvl_of(points, gaps):
+    return {"points": points, "gaps": gaps}
+
+
+def _has_launch(points, gaps, hx):
+    """True if a convex crest within [hx-70, hx-14] can launch the bike."""
+    lvl = _lvl_of(points, gaps)
+    x = hx - 14.0
+    while x >= hx - 70.0:
+        s_behind = slope_at(lvl, x - 8.0)
+        s_ahead = slope_at(lvl, x)
+        if (s_behind is not None and s_ahead is not None
+                and s_behind < -0.05 and s_ahead > 0.05
+                and (s_ahead - s_behind) > 0.35):
+            return True
+        x -= 2.0
+    return False
+
+
+def _in_gap(gaps, x):
+    return any(g0 <= x < g1 for g0, g1 in gaps)
+
+
+def _insert_kicker(points, gaps, hx):
+    """Insert a ramp (up 15px over 20px, down over 18px) before hx.
+
+    Returns True on success; points is mutated in sorted order.
+    """
+    a_x, b_x, c_x = hx - 42.0, hx - 22.0, hx - 4.0
+    lvl = _lvl_of(points, gaps)
+    if _in_gap(gaps, a_x) or _in_gap(gaps, b_x) or _in_gap(gaps, c_x):
+        return False
+    # Find surrounding existing points with room for all three.
+    idx = None
+    for i in range(len(points) - 1):
+        if points[i][0] < a_x and points[i + 1][0] > c_x:
+            idx = i + 1
+            break
+    if idx is None:
+        return False
+    y0 = ground_at(lvl, hx)
+    if y0 is None:
+        y0 = ground_at(lvl, hx - 6.0)
+    if y0 is None:
+        return False
+    # Don't build into an already-steep face (natural ramp covers it).
+    y_prev = ground_at(lvl, a_x - 6.0)
+    if y_prev is not None and (y0 - y_prev) > 12.0:
+        return False
+    points[idx:idx] = [(a_x, y0), (b_x, y0 - 15.0), (c_x, y0)]
+    return True
+
+
+def _ensure_gap_kickers(points, gaps):
+    """Shrink over-wide gaps and give every flat gap edge a launch ramp."""
+    for i, (g0, g1) in enumerate(gaps):
+        if g1 - g0 > 70.0:
+            gaps[i] = (g0, g0 + 70.0)
+    for g0, _g1 in list(gaps):
+        lvl = _lvl_of(points, gaps)
+        s = slope_at(lvl, g0 - 6.0)
+        if s is not None and s < -0.15:
+            continue  # already an uphill approach
+        _insert_kicker(points, gaps, g0)
+
+
+def _ensure_kickers(points, gaps, hazards, finish):
+    """Guarantee every ground hazard is jumpable: shift hazards out of gap
+    landing zones and insert a kicker ramp when no crest is in range."""
+    _ensure_gap_kickers(points, gaps)
+    for h in hazards:
+        if h["t"] not in ("spike", "mine"):
+            continue
+        hx = float(h["x"])
+        # Landing zone right after a gap: bike touches down well past the
+        # edge, so push the hazard clear of it before adding a kicker.
+        for g0, g1 in gaps:
+            if g1 < hx <= g1 + 55.0:
+                hx = g1 + 63.0
+        if hx >= finish - 30.0:
+            hx = finish - 30.0
+        # Nudge forward until a kicker fits (or a launch already exists).
+        for _ in range(8):
+            if _has_launch(points, gaps, hx):
+                break
+            if _insert_kicker(points, gaps, hx):
+                break
+            hx += 10.0
+        h["x"] = hx
+
+
+def _mk(name, points, gaps, hazards, finish, par):
+    points = [(float(px), float(py)) for px, py in points]
+    gaps = [(float(a), float(b)) for a, b in gaps]
+    hazards = [dict(h) for h in hazards]
+    _ensure_kickers(points, gaps, hazards, float(finish))
+    last_x = points[-1][0]
+    width = max(finish + 48.0, last_x)
+    level = {
+        "name": name,
+        "points": points,
+        "gaps": gaps,
+        "hazards": hazards,
+        "finish": float(finish),
+        "par": (float(par[0]), float(par[1])),
+        "width": float(width),
+        "spawn_x": 16.0,
+    }
+    # Resolve ground-mounted hazard heights now that the polyline exists.
+    for h in level["hazards"]:
+        if h["t"] in ("spike", "mine"):
+            gy = ground_at(level, h["x"])
+            h["y"] = float(gy) if gy is not None else None
+    return level
+
+
+_LEVELS = [
+    _mk(
+        "DUSTY TRAIL",
+        [(0, 100), (130, 100), (170, 86), (210, 100), (240, 84), (258, 100),
+         (330, 100), (360, 94), (395, 100), (415, 88), (435, 100), (460, 100),
+         (490, 78), (525, 78), (575, 98), (640, 100), (700, 94), (760, 100),
+         (860, 100)],
+        [(525, 575)],
+        [
+            {"t": "spike", "x": 250, "w": 12},
+            {"t": "mine", "x": 423},
+            {"t": "spike", "x": 600, "w": 12},
+        ],
+        830,
+        (26, 36),
+    ),
+    _mk(
+        "MINEFIELD",
+        [(0, 100), (140, 100), (180, 80), (220, 100), (300, 100), (340, 78),
+         (380, 100), (540, 100), (585, 76), (615, 76), (665, 96), (720, 100),
+         (790, 100), (830, 82), (870, 100), (960, 100)],
+        [(615, 665)],
+        [
+            {"t": "mine", "x": 195},
+            {"t": "spike", "x": 355, "w": 12},
+            {"t": "mine", "x": 690},
+            {"t": "mine", "x": 845},
+        ],
+        930,
+        (30, 42),
+    ),
+    _mk(
+        "SAW ALLEY",
+        [(0, 100), (140, 100), (180, 90), (220, 100), (350, 100), (405, 80),
+         (445, 100), (560, 100), (600, 94), (640, 100), (770, 100), (805, 80),
+         (845, 100), (980, 100)],
+        [],
+        [
+            {"t": "saw", "x": 260, "y0": 62, "y1": 96, "sp": 2.4},
+            {"t": "spike", "x": 418, "w": 12},
+            {"t": "saw", "x": 680, "y0": 58, "y1": 94, "sp": 1.8},
+            {"t": "mine", "x": 818},
+            {"t": "saw", "x": 755, "y0": 64, "y1": 96, "sp": 2.8},
+        ],
+        950,
+        (32, 44),
+    ),
+    _mk(
+        "RAMP RIDGE",
+        [(0, 100), (120, 100), (165, 74), (200, 74), (255, 98), (330, 100),
+         (375, 76), (405, 76), (420, 66), (485, 96), (560, 100), (615, 74),
+         (650, 66), (720, 98), (800, 100), (845, 80), (885, 76), (890, 70),
+         (950, 100), (1080, 100)],
+        [(200, 255), (420, 485), (650, 720), (890, 950)],
+        [
+            {"t": "spike", "x": 290, "w": 12},
+            {"t": "mine", "x": 530},
+            {"t": "saw", "x": 770, "y0": 60, "y1": 94, "sp": 2.2},
+            {"t": "spike", "x": 985, "w": 12},
+        ],
+        1040,
+        (34, 46),
+    ),
+    _mk(
+        "SPIKE RIDGE",
+        [(0, 100), (110, 100), (155, 72), (195, 100), (255, 100), (295, 72),
+         (325, 72), (340, 66), (395, 96), (450, 100), (490, 80), (530, 100),
+         (580, 76), (615, 66), (665, 96), (720, 100), (765, 80), (810, 100),
+         (920, 100), (965, 84), (1005, 100), (1120, 100)],
+        [(340, 395), (615, 665)],
+        [
+            {"t": "spike", "x": 180, "w": 12},
+            {"t": "mine", "x": 460},
+            {"t": "saw", "x": 740, "y0": 70, "y1": 97, "sp": 2.6},
+            {"t": "mine", "x": 785},
+            {"t": "mine", "x": 978},
+        ],
+        1090,
+        (36, 48),
+    ),
+    _mk(
+        "GAP VALLEY",
+        [(0, 100), (120, 100), (160, 76), (195, 76), (245, 98), (320, 100),
+         (360, 74), (395, 74), (455, 98), (530, 100), (575, 72), (610, 72),
+         (675, 98), (750, 100), (795, 78), (830, 78), (895, 100), (980, 100),
+         (1020, 80), (1055, 80), (1120, 100), (1240, 100)],
+        [(195, 245), (395, 455), (610, 675), (830, 895), (1055, 1120)],
+        [
+            {"t": "spike", "x": 275, "w": 12},
+            {"t": "mine", "x": 490},
+            {"t": "spike", "x": 710, "w": 12},
+            {"t": "mine", "x": 935},
+            {"t": "saw", "x": 1170, "y0": 64, "y1": 96, "sp": 2.4},
+        ],
+        1200,
+        (38, 52),
+    ),
+    _mk(
+        "THE WALL",
+        [(0, 100), (100, 100), (160, 56), (220, 100), (300, 100), (350, 60),
+         (400, 100), (440, 82), (470, 78), (525, 98), (575, 100), (640, 100),
+         (690, 58), (735, 100), (840, 100), (885, 74), (925, 100),
+         (1040, 100), (1090, 82), (1130, 100), (1260, 100)],
+        [(470, 525)],
+        [
+            {"t": "spike", "x": 195, "w": 12},
+            {"t": "mine", "x": 560},
+            {"t": "saw", "x": 850, "y0": 66, "y1": 96, "sp": 2.8},
+            {"t": "mine", "x": 905},
+            {"t": "saw", "x": 1200, "y0": 62, "y1": 96, "sp": 2.2},
+        ],
+        1220,
+        (40, 54),
+    ),
+    _mk(
+        "NIGHT RIDE",
+        [(0, 100), (130, 100), (175, 72), (215, 72), (270, 98), (350, 100),
+         (395, 76), (435, 76), (500, 98), (580, 100), (625, 70), (665, 70),
+         (730, 98), (820, 100), (865, 80), (905, 80), (970, 100),
+         (1060, 100), (1105, 74), (1145, 74), (1210, 98), (1330, 100)],
+        [(215, 270), (435, 500), (665, 730), (905, 970), (1145, 1210)],
+        [
+            {"t": "spike", "x": 300, "w": 12},
+            {"t": "mine", "x": 545},
+            {"t": "saw", "x": 775, "y0": 62, "y1": 96, "sp": 3.0},
+            {"t": "mine", "x": 1010},
+            {"t": "saw", "x": 1265, "y0": 66, "y1": 96, "sp": 2.2},
+        ],
+        1290,
+        (42, 56),
+    ),
+    _mk(
+        "CANYON LEAP",
+        [(0, 100), (140, 100), (190, 70), (240, 70), (320, 100), (420, 100),
+         (470, 64), (530, 64), (640, 100), (740, 100), (790, 68), (850, 68),
+         (960, 100), (1080, 100), (1130, 72), (1190, 72), (1300, 100),
+         (1450, 100)],
+        [(240, 320), (530, 640), (850, 960), (1190, 1300)],
+        [
+            {"t": "spike", "x": 345, "w": 12},
+            {"t": "mine", "x": 680},
+            {"t": "saw", "x": 1000, "y0": 60, "y1": 96, "sp": 2.6},
+            {"t": "mine", "x": 1330},
+        ],
+        1410,
+        (44, 58),
+    ),
+    _mk(
+        "PIXEL HELL",
+        [(0, 100), (120, 100), (165, 74), (200, 74), (255, 98), (330, 100),
+         (375, 74), (410, 74), (470, 98), (550, 100), (595, 70), (635, 70),
+         (700, 98), (780, 100), (825, 76), (865, 76), (930, 98), (1010, 100),
+         (1055, 72), (1095, 72), (1160, 98), (1250, 100), (1295, 78),
+         (1335, 78), (1400, 100), (1540, 100)],
+        [(200, 255), (410, 470), (635, 700), (865, 930), (1095, 1160),
+         (1335, 1400)],
+        [
+            {"t": "spike", "x": 290, "w": 12},
+            {"t": "mine", "x": 515},
+            {"t": "saw", "x": 745, "y0": 60, "y1": 96, "sp": 3.2},
+            {"t": "mine", "x": 975},
+            {"t": "saw", "x": 1205, "y0": 64, "y1": 96, "sp": 2.8},
+            {"t": "spike", "x": 1440, "w": 12},
+        ],
+        1500,
+        (48, 64),
+    ),
+]
+
+
+def get_level(index):
+    index = max(0, min(LEVEL_COUNT - 1, int(index)))
+    # Return a fresh shallow copy so runtime tweaks never leak across reloads.
+    src = _LEVELS[index]
+    return {
+        "index": index,
+        "name": src["name"],
+        "points": list(src["points"]),
+        "gaps": [tuple(g) for g in src["gaps"]],
+        "hazards": [dict(h) for h in src["hazards"]],
+        "finish": src["finish"],
+        "par": src["par"],
+        "width": src["width"],
+        "spawn_x": src["spawn_x"],
+    }
+
+
+def saw_y(hazard, clock):
+    mid = 0.5 * (hazard["y0"] + hazard["y1"])
+    amp = 0.5 * (hazard["y1"] - hazard["y0"])
+    return mid + amp * math.sin(clock * hazard["sp"])

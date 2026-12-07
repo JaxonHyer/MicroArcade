@@ -18,14 +18,14 @@ folder you copy onto the Thumby Color's `/Games/` filesystem.
 
 ```
 ThumbPong/          game sources (ThumbPong/), tests (tests/), asset generator (tools/)
-Micro-Moto/         game sources (game/), tests (tests/)
+Micro-Moto/         game sources (Micro-Moto/), tests (tests/)
 SpriteBound/        game sources (SpriteBound/), pre-generated BMP/WAV assets, tests (tests/), asset builder (tools/)
 Dig-Dug/            game sources (game/), official headless emulator (emulator/), tests (tests/), asset generator (tools/)
 Pacman/             game sources (Pacman/), pre-generated WAV SFX + icon, tests (tests/), asset generator (tools/)
 tools/              shared headless Thumby Color emulator + icon generator
 ```
 
-Each game's runtime folder (`ThumbPong/`, `Micro-Moto/game/`, `SpriteBound/SpriteBound/`, `Dig-Dug/game/`, `Pacman/Pacman/`)
+Each game's runtime folder (`ThumbPong/`, `Micro-Moto/Micro-Moto/`, `SpriteBound/SpriteBound/`, `Dig-Dug/game/`, `Pacman/Pacman/`)
 is what you copy to `/Games/<GameName>/` on the device.
 
 ## Running the tests
@@ -51,7 +51,7 @@ done
 ## Building launcher icons
 
 ```bash
-python3 tools/generate_thumby_icon.py Micro-Moto/game/icon.bmp
+python3 tools/generate_thumby_icon.py Micro-Moto/Micro-Moto/icon.bmp
 # SpriteBound, ThumbPong, Dig-Dug and PAC-MAN also ship asset builders for icons, art and SFX:
 python3 SpriteBound/tools/generate_assets.py
 python3 ThumbPong/tools/generate_assets.py

@@ -1,0 +1,76 @@
+# Micro Moto for Thumby Color (MicroPython / Tiny Game Engine).
+import engine_main
+import engine
+import engine_io
+
+from moto_engine import MotoGame
+from renderer import Renderer
+from storage import SaveStore
+from audio_haptics import AudioHaptics
+
+
+def read_inputs():
+    return {
+        "up": engine_io.UP.is_pressed,
+        "down": engine_io.DOWN.is_pressed,
+        "left": engine_io.LEFT.is_pressed,
+        "right": engine_io.RIGHT.is_pressed,
+        "a": engine_io.A.is_pressed,
+        "b": engine_io.B.is_pressed,
+        "up_nav": engine_io.UP.is_pressed_autorepeat or engine_io.UP.is_just_pressed,
+        "down_nav": engine_io.DOWN.is_pressed_autorepeat or engine_io.DOWN.is_just_pressed,
+        "left_nav": engine_io.LEFT.is_pressed_autorepeat or engine_io.LEFT.is_just_pressed,
+        "right_nav": engine_io.RIGHT.is_pressed_autorepeat or engine_io.RIGHT.is_just_pressed,
+        "a_just": engine_io.A.is_just_pressed,
+        "b_just": engine_io.B.is_just_pressed,
+        "menu_just": engine_io.MENU.is_just_pressed,
+    }
+
+
+def handle_events(game, ah):
+    for ev in game.drain_events():
+        if ev in ("menu_move", "menu_ok", "deny", "launch", "land",
+                  "flip", "crash", "finish"):
+            ah.play(ev)
+        if ev == "crash":
+            ah.rumble(0.9, 350)
+        elif ev == "finish":
+            ah.rumble(0.6, 500)
+        elif ev == "flip":
+            ah.rumble(0.45, 150)
+        elif ev == "land":
+            ah.rumble(0.3, 80)
+        elif ev == "launch":
+            ah.rumble(0.5, 120)
+
+
+def run():
+    engine.fps_limit(60)
+    store = SaveStore()
+    ah = AudioHaptics(
+        sound_on=bool(store.get("sound_on")),
+        rumble_on=bool(store.get("rumble_on")),
+    )
+    game = MotoGame(store)
+    renderer = Renderer()
+
+    running = True
+    try:
+        while running:
+            if engine.tick():
+                dt = engine.dt()
+                if dt <= 0.0 or dt > 0.08:
+                    dt = 1.0 / 60.0
+                ah.update(dt * 1000.0)
+                inp = read_inputs()
+                game.step(dt, inp)
+                handle_events(game, ah)
+                renderer.render(game)
+                if game.quit:
+                    running = False
+    finally:
+        store.save_all()
+        ah.cleanup()
+
+
+run()

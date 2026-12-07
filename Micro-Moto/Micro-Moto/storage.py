@@ -1,21 +1,20 @@
-# Thumby Color persistent settings and best times.
+# Persistent best times, stars and settings for Micro Moto.
 try:
     import engine_save
 except ImportError:
     engine_save = None
 
+from levels import LEVEL_COUNT
 
-DEFAULT_BEST = 0
+
 DEFAULTS = {
     "sound_on": 1,
     "rumble_on": 1,
-    "assist_mode": 1,
-    "theme_idx": 0,
-    "show_times": 1,
-    "unlocked_level": 0,
+    "unlocked": 0,
 }
-for i in range(50):
-    DEFAULTS["best_%02d" % i] = DEFAULT_BEST
+for _i in range(LEVEL_COUNT):
+    DEFAULTS["best_%02d" % _i] = 0
+    DEFAULTS["stars_%02d" % _i] = 0
 
 
 class SaveStore:
@@ -30,7 +29,7 @@ class SaveStore:
         try:
             if engine_save.saves_dir() is None:
                 return
-            engine_save.set_location("micro_moto.save")
+            engine_save.set_location("micromoto.save")
             self.enabled = True
             for key, default in DEFAULTS.items():
                 value = engine_save.load(key, default)
@@ -43,10 +42,11 @@ class SaveStore:
         return self.data.get(key, DEFAULTS.get(key, 0))
 
     def set(self, key, value, persist=True):
-        self.data[key] = value
+        ival = int(value)
+        self.data[key] = ival
         if persist and self.enabled and engine_save is not None:
             try:
-                engine_save.save(key, int(value))
+                engine_save.save(key, ival)
             except Exception:
                 pass
 
