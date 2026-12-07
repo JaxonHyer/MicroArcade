@@ -358,8 +358,9 @@ class TestThumbPongGameplayAndRender(unittest.TestCase):
             return True
 
         engine.tick = scripted_tick
-        # Importing main executes run() cleanly under the scripted tick
-        import main  # noqa: F401
+        # run() is guarded under __main__, so the test drives it explicitly.
+        import main
+        main.run()
 
         self.assertGreaterEqual(frames[0], 30)
         self.assertIsNone(state["indicator"])

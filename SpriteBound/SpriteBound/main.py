@@ -27,25 +27,54 @@ def read_inputs():
     }
 
 
-def run():
+# Web-emulator components (module-level so the browser can drive one frame
+# at a time via emu_setup()/emu_tick() without entering the infinite run loop).
+_store = None
+_audio = None
+_game = None
+_renderer = None
+
+
+def _create():
+    global _store, _audio, _game, _renderer
     engine.fps_limit(60)
     engine_draw.set_background_color(0)
+    _store = SaveStore()
+    _audio = Audio(sound_on=bool(_store.get("sound_on")))
+    _game = SpriteBoundGame(_store, _audio)
+    _renderer = Renderer()
 
-    store = SaveStore()
-    audio = Audio(sound_on=bool(store.get("sound_on")))
-    game = SpriteBoundGame(store, audio)
-    renderer = Renderer()
 
+def _frame():
+    game, renderer = _game, _renderer
+    dt = engine.dt()
+    if dt <= 0 or dt > 0.08:
+        dt = 1.0 / 60.0
+    game.step(dt, read_inputs())
+    renderer.render(game)
+
+
+def run():
+    _create()
     try:
         while True:
             if engine.tick():
-                dt = engine.dt()
-                if dt <= 0 or dt > 0.08:
-                    dt = 1.0 / 60.0
-                game.step(dt, read_inputs())
-                renderer.render(game)
+                _frame()
     finally:
-        audio.cleanup()
+        _audio.cleanup()
 
 
-run()
+def emu_setup():
+    """Initialize game state for the web emulator (no infinite loop)."""
+    _create()
+
+
+def emu_tick():
+    """Advance exactly one emulated frame for the web emulator."""
+    while not engine.tick():
+        pass
+    _frame()
+
+
+if __name__ == "__main__":
+    run()
