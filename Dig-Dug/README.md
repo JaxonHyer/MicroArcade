@@ -8,7 +8,7 @@ A faithful full-color remake of the 1982 Namco arcade classic **Dig Dug**, built
 
 - **Exact 1982 Arcade Proportions & Progressive Tunnel Carving**:
   - `16 × 14` underground `8×8` cell grid across **4 distinct colorful dirt strata** (`28 px` each) + royal-blue sky surface strip, helmet life icons, and **Big (`10`) & Small (`1`) Stage Flowers**.
-  - Offscreen `framebuf.RGB565` underground surface carves smooth rounded octagonal tunnels pixel-by-pixel as you dig, running in native C at 60 FPS.
+  - Offscreen `framebuf.GS4_HMSB` 4-bit indexed underground surface + 16-entry `RGB565` palette carves smooth rounded octagonal tunnels pixel-by-pixel as you dig, running in native C at 60 FPS inside RP2350's ~200 KB MicroPython GC heap.
   - Snappy Namco-style rail alignment & automatic intersection cornering, with realistic slower jackhammer/shovel digging speed in solid dirt (`+10 pts`/cell) vs brisk walking speed in open tunnels.
 - **Harpoon & Air Pump**:
   - Shoot your barbed harpoon + striped air hose (`A`) — including piercing thin `<=4 px` dirt membranes just like the arcade original!
@@ -27,10 +27,14 @@ A faithful full-color remake of the 1982 Namco arcade classic **Dig Dug**, built
 ## Directory Layout
 
 - `Dig-Dug/game/` — Complete Thumby Color game package (copy directly to `/Games/Dig-Dug/` on device):
-  - `manifest.ini`, `icon.bmp` (`38×38` RGB565), `main.py`, `constants.py`, `sprites.py`, `levels.py`, `digdug_engine.py`, `renderer.py`, `audio_haptics.py`, `storage.py`, and `sfx/*.wav`
+  - `manifest.ini`, `icon.bmp` (`38×38` RGB565), `main.py`, `constants.py`, `sprites.py`, `levels.py`, `entities.py`, `digdug_engine.py`, `renderer.py`, `audio_haptics.py`, `storage.py`, and `sfx/*.wav`
 - `Dig-Dug/emulator/` — **Headless Official Thumby Color IDE Emulator** (`headless_thumby_color.mjs`, `emulator_client.py`, `setup_emulator.py`, and `vendor/` containing the official WebAssembly MicroPython + C Tiny Game Engine simulator from [`TinyCircuits/TinyCircuits-MicroPython-Editor`](https://github.com/TinyCircuits/TinyCircuits-MicroPython-Editor) and [`TinyCircuits/TinyCircuits-Tiny-Game-Engine`](https://github.com/TinyCircuits/TinyCircuits-Tiny-Game-Engine))
 - `Dig-Dug/tools/generate_assets.py` — Generates `game/icon.bmp` and `game/sfx/*.wav`
-- `Dig-Dug/tests/` — Unit, gameplay simulation, and official headless WASM emulator integration test suites
+- `Dig-Dug/tests/` — Unit, gameplay simulation, factory-firmware API compatibility, and official headless WASM emulator integration tests
+
+## Firmware API Compatibility
+
+The hardware calls are audited against both the October 2024 production Tiny Game Engine API and current firmware. Rendering is based on the original `engine_draw.back_fb()` + `framebuf` interface; the newer `engine_draw.text()`/`rect()` helpers are feature-detected and have framebuffer fallbacks. Timing uses `engine.dt()` when available and falls back to MicroPython `time.ticks_ms()` on factory firmware. `WaveSoundResource(path)` uses the hardware's flash-backed resource scratch area; audio, save, button, rumble, and LED calls use their documented argument counts. On firmware whose indicator supports only on/off, RGB LED pulses simply degrade to no color without stopping the game.
 
 ## Controls
 

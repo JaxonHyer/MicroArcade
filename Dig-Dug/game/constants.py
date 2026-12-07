@@ -1,46 +1,52 @@
 # Constants, RGB565 palettes, grid geometry, and authentic 1982 Namco scoring tables
 
+try:
+    from micropython import const
+except ImportError:
+    def const(x):
+        return x
+
 
 def rgb565(r, g, b):
     return ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | ((b & 0xFF) >> 3)
 
 
 # Display & Playfield Geometry (128x128 RGB565)
-SCREEN_W = 128
-SCREEN_H = 128
+SCREEN_W = const(128)
+SCREEN_H = const(128)
 
-HUD_H = 7            # y = 0..6   (1UP & HI score bar)
-SKY_Y = 7            # y = 7..15  (Sky strip, lives on left, flowers on right, surface walk)
-SKY_H = 9
-SURFACE_Y = 12       # y center of surface row (row = -1); exact 8px above row 0 center (20)!
+HUD_H = const(7)             # y = 0..6   (1UP & HI score bar)
+SKY_Y = const(7)             # y = 7..15  (Sky strip, lives on left, flowers on right, surface walk)
+SKY_H = const(9)
+SURFACE_Y = const(12)        # y center of surface row (row = -1); exact 8px above row 0 center (20)
 
-DIRT_Y = 16          # y = 16..127 (112px = 14 rows * 8px, 4 strata of 28px each)
-DIRT_H = 112
-STRATA_H = 28        # 4 strata * 28px = 112px
+DIRT_Y = const(16)           # y = 16..127 (112px = 14 rows * 8px, 4 strata of 28px each)
+DIRT_H = const(112)
+STRATA_H = const(28)         # 4 strata * 28px = 112px
 
-CELL = 8
-COLS = 16            # 16 * 8 = 128px
-ROWS = 14            # 14 * 8 = 112px
+CELL = const(8)
+COLS = const(16)             # 16 * 8 = 128px
+ROWS = const(14)             # 14 * 8 = 112px
 
-SUB_W = 64           # 2x2px sub-tile resolution across 128x112 underground
-SUB_H = 56
+SUB_W = const(64)            # 2x2px sub-tile resolution across 128x112 underground
+SUB_H = const(56)
 
 # Directions
-DIR_RIGHT = 0
-DIR_DOWN = 1
-DIR_LEFT = 2
-DIR_UP = 3
+DIR_RIGHT = const(0)
+DIR_DOWN = const(1)
+DIR_LEFT = const(2)
+DIR_UP = const(3)
 
 DIR_DX = (1, 0, -1, 0)
 DIR_DY = (0, 1, 0, -1)
 OPPOSITE_DIR = (DIR_LEFT, DIR_UP, DIR_RIGHT, DIR_DOWN)
 
 # Pure magenta sprite transparency key (never used in visible art)
-KEY_COLOR = rgb565(255, 0, 255)  # 0xF81F
+KEY_COLOR = const(0xF81F)
 
 # Core Arcade Colors
-BLACK = rgb565(0, 0, 0)
-WHITE = rgb565(255, 255, 255)
+BLACK = const(0x0000)
+WHITE = const(0xFFFF)
 RED = rgb565(245, 36, 28)
 DARK_RED = rgb565(168, 16, 16)
 ORANGE = rgb565(255, 140, 24)
@@ -68,10 +74,10 @@ STRATA_SCHEMES = (
         "sky": rgb565(0, 68, 215),
         "grass": rgb565(248, 212, 64),
         "layers": (
-            rgb565(240, 196, 40),   # Top: Golden Yellow
-            rgb565(232, 132, 28),   # Upper-Mid: Warm Tan-Orange
-            rgb565(190, 78, 20),    # Lower-Mid: Terracotta
-            rgb565(138, 36, 16),    # Bottom: Deep Red-Brown
+            rgb565(240, 196, 40),
+            rgb565(232, 132, 28),
+            rgb565(190, 78, 20),
+            rgb565(138, 36, 16),
         ),
         "specks": (
             rgb565(255, 232, 120),
@@ -144,33 +150,33 @@ def get_strata_scheme(round_num, palette_mode=0):
 
 
 # Authentic 1982 Namco Arcade Scoring
-DIG_CELL_SCORE = 10
-PUMP_SCORES = (200, 300, 400, 500)  # Doubled for horizontal Fygar kill!
+DIG_CELL_SCORE = const(10)
+PUMP_SCORES = (200, 300, 400, 500)  # Doubled for horizontal Fygar kill
 ROCK_CRUSH_SCORES = (0, 1000, 2500, 4000, 6000, 8000, 10000, 12000, 15000)
 
-FIRST_EXTEND_SCORE = 10000
-EVERY_EXTEND_SCORE = 40000
+FIRST_EXTEND_SCORE = const(10000)
+EVERY_EXTEND_SCORE = const(40000)
 
 # Bonus Vegetables by 1-based Round Number: (kind_id, display_name, points)
 VEGETABLE_PROGRESSION = (
-    ("carrot", "CARROT", 400),        # Round 1
-    ("rutabaga", "RUTABAGA", 600),    # Round 2
-    ("mushroom", "MUSHROOM", 800),    # Round 3
-    ("cucumber", "CUCUMBER", 1000),   # Round 4
-    ("cucumber", "CUCUMBER", 1000),   # Round 5
-    ("eggplant", "EGGPLANT", 2000),   # Round 6
-    ("eggplant", "EGGPLANT", 2000),   # Round 7
-    ("pepper", "PEPPER", 3000),       # Round 8
-    ("pepper", "PEPPER", 3000),       # Round 9
-    ("tomato", "TOMATO", 4000),       # Round 10
-    ("tomato", "TOMATO", 4000),       # Round 11
-    ("garlic", "GARLIC", 5000),       # Round 12
-    ("garlic", "GARLIC", 5000),       # Round 13
-    ("watermelon", "MELON", 6000),    # Round 14
-    ("watermelon", "MELON", 6000),    # Round 15
-    ("galaxian", "GALAXIAN", 7000),   # Round 16
-    ("galaxian", "GALAXIAN", 7000),   # Round 17
-    ("pineapple", "PINEAPPL", 8000),  # Round 18+
+    ("carrot", "CARROT", 400),
+    ("rutabaga", "RUTABAGA", 600),
+    ("mushroom", "MUSHROOM", 800),
+    ("cucumber", "CUCUMBER", 1000),
+    ("cucumber", "CUCUMBER", 1000),
+    ("eggplant", "EGGPLANT", 2000),
+    ("eggplant", "EGGPLANT", 2000),
+    ("pepper", "PEPPER", 3000),
+    ("pepper", "PEPPER", 3000),
+    ("tomato", "TOMATO", 4000),
+    ("tomato", "TOMATO", 4000),
+    ("garlic", "GARLIC", 5000),
+    ("garlic", "GARLIC", 5000),
+    ("watermelon", "MELON", 6000),
+    ("watermelon", "MELON", 6000),
+    ("galaxian", "GALAXIAN", 7000),
+    ("galaxian", "GALAXIAN", 7000),
+    ("pineapple", "PINEAPPL", 8000),
 )
 
 

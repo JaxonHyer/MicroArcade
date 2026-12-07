@@ -29,10 +29,150 @@ class TestDigDugUnitAndSimulation(unittest.TestCase):
             "audio_haptics",
             "sprites",
             "levels",
+            "entities",
             "digdug_engine",
             "renderer",
         ):
             sys.modules.pop(mod, None)
+
+    def test_rp2350_hardware_module_sizes_and_flash_audio(self):
+        """Ensure RP2350 parser/GC memory safety: compact modules and flash-backed WAV loading."""
+        py_files = [f for f in os.listdir(GAME_DIR) if f.endswith(".py")]
+        for fname in py_files:
+            sz = os.path.getsize(os.path.join(GAME_DIR, fname))
+            self.assertLessEqual(
+                sz,
+                30000,
+                f"{fname} ({sz} bytes) is too large for RP2350 on-device MicroPython parser RAM!",
+            )
+
+        import engine_resources
+        calls = []
+        orig_wsr = engine_resources.WaveSoundResource
+
+        def spy_wsr(*args, **kwargs):
+            calls.append((args, kwargs))
+            return orig_wsr(*args, **kwargs)
+
+        engine_resources.WaveSoundResource = spy_wsr
+        try:
+            from audio_haptics import AudioHaptics
+            AudioHaptics(True, True)
+        finally:
+            engine_resources.WaveSoundResource = orig_wsr
+
+        self.assertGreaterEqual(len(calls), 20)
+        for args, kwargs in calls:
+            # Must default to in_ram=False (1 arg or 2nd arg False) so WAVs live in 2MB Flash Scratch!
+            self.assertFalse(
+                (len(args) > 1 and bool(args[1])) or bool(kwargs.get("in_ram", False)),
+                f"WaveSoundResource called with in_ram=True, exhausting RP2350 GC heap: {args} {kwargs}",
+            )
+
+    def test_sdk_call_signatures_match_c_firmware(self):
+        """Pin all Tiny Game Engine C-module calls to documented positional arity."""
+        expected = {
+            ("engine", "fps_limit"): {1},
+            ("engine", "tick"): {0},
+            ("engine_draw", "set_background_color"): {1},
+            ("engine_audio", "set_volume"): {1},
+            ("engine_audio", "play"): {3},
+            ("engine_audio", "stop"): {1},
+            ("engine_io", "rumble"): {1},
+            ("engine_io", "indicator"): {1},
+            ("engine_save", "saves_dir"): {0},
+            ("engine_save", "set_location"): {1},
+            ("engine_save", "load"): {2},
+            ("engine_save", "save"): {2},
+            ("framebuf", "FrameBuffer"): {4},
+        }
+        aliases = {
+            "WaveSoundResource": {1, 2},  # 1 arg is factory-compatible; 2 is RAM fallback only
+            "_GET_BACK_FB": {0},
+            "_ENGINE_DT": {0},
+            "_ED_TEXT": {8},
+            "_ED_RECT": {7},
+        }
+        seen = set()
+        for fname in os.listdir(GAME_DIR):
+            if not fname.endswith(".py"):
+                continue
+            with open(os.path.join(GAME_DIR, fname), "r", encoding="utf-8") as f:
+                tree = ast.parse(f.read(), filename=fname)
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
+                    continue
+                allowed = None
+                label = None
+                if isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name):
+                    label = (node.func.value.id, node.func.attr)
+                    allowed = expected.get(label)
+                elif isinstance(node.func, ast.Name):
+                    label = node.func.id
+                    allowed = aliases.get(label)
+                if allowed is not None:
+                    self.assertFalse(node.keywords, f"{fname}: C API call {label} must be positional")
+                    self.assertIn(len(node.args), allowed, f"{fname}: wrong C API arity for {label}")
+                    seen.add(label)
+
+        for required in expected:
+            self.assertIn(required, seen, f"C API call not covered by audit: {required}")
+        for required in aliases:
+            self.assertIn(required, seen, f"C API compatibility call not covered: {required}")
+
+    def test_factory_firmware_sdk_compatibility(self):
+        """Boot/render/exit with the Oct-2024 production API (no dt/text/rect)."""
+        modules = self.emu.install(sys)
+        engine = modules["engine"]
+        engine_draw = modules["engine_draw"]
+        engine_resources = modules["engine_resources"]
+
+        # These APIs were not present in early production firmware.
+        del engine.dt
+        del engine_draw.text
+        del engine_draw.rect
+
+        # The factory WaveSoundResource constructor accepted exactly one arg.
+        wave_paths = []
+
+        def factory_wave_resource(path):
+            wave_paths.append(path)
+            return type("FactoryWave", (), {"path": path})()
+
+        engine_resources.WaveSoundResource = factory_wave_resource
+
+        # Render one full frame, then emulate MENU to leave the title cleanly.
+        def factory_tick():
+            self.emu.tick_count += 1
+            if self.emu.tick_count == 2:
+                self.emu.press("MENU")
+            return True
+
+        engine.tick = factory_tick
+        import main  # main.py runs immediately, matching firmware execfile behavior
+
+        self.assertGreater(self.emu.fb.draw_calls, 100)
+        self.assertEqual(self.emu.tick_count, 2)
+        self.assertGreaterEqual(len(wave_paths), 20)
+        self.assertTrue(all(path.startswith("sfx/") for path in wave_paths))
+
+        # Guard against accidentally reintroducing post-factory SDK calls.
+        forbidden_calls = {
+            ("engine", "dt"),
+            ("engine_draw", "text"),
+            ("engine_draw", "rect"),
+        }
+        found = set()
+        for fname in ("main.py", "renderer.py"):
+            with open(os.path.join(GAME_DIR, fname), "r", encoding="utf-8") as f:
+                tree = ast.parse(f.read(), filename=fname)
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
+                    continue
+                owner = node.func.value
+                if isinstance(owner, ast.Name):
+                    found.add((owner.id, node.func.attr))
+        self.assertTrue(forbidden_calls.isdisjoint(found), found & forbidden_calls)
 
     def test_no_legacy_thumby_imports(self):
         """Ensure only Thumby Color APIs are used and never legacy monochrome thumby."""

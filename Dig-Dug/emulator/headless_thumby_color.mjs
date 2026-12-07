@@ -309,7 +309,7 @@ export async function runHeadlessSession(config) {
     stdout: (line) => stdoutLines.push(String(line)),
     stderr: (line) => stderrLines.push(String(line)),
     stdin: () => {},
-    heapsize: 520 * 1000 + 2 * 1024 * 1024,
+    heapsize: config.heapSize ?? (520 * 1000 + 2 * 1024 * 1024),
     linebuffer: true,
   });
 
