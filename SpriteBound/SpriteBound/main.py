@@ -29,6 +29,7 @@ def read_inputs():
 
 def run():
     engine.fps_limit(60)
+    engine_draw.set_background_color(0)
 
     store = SaveStore()
     audio = Audio(sound_on=bool(store.get("sound_on")))
