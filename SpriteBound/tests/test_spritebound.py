@@ -152,11 +152,47 @@ class TestAssets(SpriteBoundTestCase):
         font.draw(fb, "A ~ Z", 0, 30, "white")
         font.center(fb, "OK", 50, "cyan")
 
-    def test_bmp_loader_rejects_garbage(self):
-        from gfx import _load_bmp_pixels
-        self.assertIsNone(_load_bmp_pixels(b""))
-        self.assertIsNone(_load_bmp_pixels(b"XX" * 40))
-        self.assertIsNone(_load_bmp_pixels(b"BM" + b"\x00" * 80))
+    def test_bmp_loader_rejects_garbage_and_uses_bytearrays(self):
+        from gfx import _decode_bmp, load_bmp
+        self.assertIsNone(_decode_bmp(b""))
+        self.assertIsNone(_decode_bmp(b"XX" * 40))
+        self.assertIsNone(_decode_bmp(b"BM" + b"\x00" * 80))
+        # Every decoded asset lands in a bytearray exactly sized w*h*2: the
+        # device never builds per-pixel Python lists (see memory budget test).
+        spr_path = os.path.join(GAME, "assets", "pip_idle.bmp")
+        w, h, buf = load_bmp(spr_path)
+        self.assertEqual((w, h), (12, 14))
+        self.assertIsInstance(buf, bytearray)
+        self.assertEqual(len(buf), 12 * 14 * 2)
+
+    def test_memory_budget_fits_device_heap(self):
+        """The Thumby Color game heap is ~200-250 KB.  Assert the whole
+        working set of decoded assets + in-RAM WAVs stays well inside it."""
+        from gfx import load_bmp
+
+        assets_dir = os.path.join(GAME, "assets")
+        total_pixels = 0
+        worst_single = 0
+        for name in REQUIRED_ASSETS:
+            w, h, buf = load_bmp(os.path.join(assets_dir, name + ".bmp"))
+            self.assertEqual((w, h), REQUIRED_ASSETS[name], name)
+            self.assertEqual(len(buf), w * h * 2, name)
+            total_pixels += w * h * 2
+            # Worst-case single load: buffer + one transient file row read.
+            file_bytes = os.path.getsize(os.path.join(assets_dir, name + ".bmp"))
+            worst_single = max(worst_single, w * h * 2 + min(file_bytes, 66 + w * 2))
+        # A full screen background buffer is the biggest single allocation.
+        self.assertLessEqual(worst_single, 34 * 1024)
+        # Whole asset cache resident at once (bg + sprites + fonts + glyphs).
+        self.assertLessEqual(total_pixels, 170 * 1024)
+        # In-RAM WAV budget: everything except the two streamed jingles.
+        sfx_dir = os.path.join(GAME, "sfx")
+        in_ram = 0
+        for name in REQUIRED_SFX:
+            if name in ("win", "clear"):
+                continue  # streamed from flash
+            in_ram += os.path.getsize(os.path.join(sfx_dir, name + ".wav"))
+        self.assertLessEqual(in_ram, 50 * 1024)
 
 
 class TestLevels(SpriteBoundTestCase):

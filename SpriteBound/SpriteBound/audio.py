@@ -16,6 +16,10 @@ except ImportError:
     engine_io = None
 
 
+# Long jingles stream from flash instead of occupying game heap RAM; every
+# other sample (~44 KB total) stays in RAM for low-latency one-shot playback.
+STREAM_FROM_FLASH = ("win", "clear")
+
 # name -> audio channel (0 = UI ticks, 1 = gameplay one-shots, 2 = jingles)
 CHANNELS = {
     "menu_move": 0,
@@ -49,8 +53,9 @@ class Audio:
             pass
         for name in CHANNELS:
             path = "sfx/" + name + ".wav"
+            in_ram = name not in STREAM_FROM_FLASH
             try:
-                self._sfx[name] = WaveSoundResource(path, True)
+                self._sfx[name] = WaveSoundResource(path, in_ram)
             except Exception:
                 try:
                     self._sfx[name] = WaveSoundResource(path)
