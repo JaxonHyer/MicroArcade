@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>MicroArcade — Thumby Color Web Emulator</title>
+<style>
+  :root {
+    --bg: #0e1116;
+    --panel: #171c24;
+    --panel2: #1f2630;
+    --border: #2c343f;
+    --text: #e6e9ef;
+    --muted: #8b94a3;
+    --accent: #4a9eff;
+    --accent2: #6bbd7a;
+    --danger: #e0625a;
+    --shadow: 0 2px 12px rgba(0,0,0,.4);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    min-height: 100vh;
+  }
+  body { display: flex; flex-direction: column; align-items: center; }
+
+  header {
+    width: 100%; max-width: 980px;
+    padding: 20px 20px 8px;
+    text-align: center;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 26px; font-weight: 700;
+    letter-spacing: .5px;
+  }
+  header h1 .accent { color: var(--accent); }
+  header p {
+    margin: 6px 0 0;
+    color: var(--muted); font-size: 14px;
+  }
+
+  /* ---- Picker ---- */
+  #picker {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 14px;
+    width: 100%; max-width: 980px;
+    padding: 16px 20px 8px;
+  }
+  .card {
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 12px;
+    cursor: pointer;
+    transition: border-color .15s, transform .1s, box-shadow .15s;
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+    user-select: none;
+  }
+  .card:hover { border-color: var(--accent); box-shadow: var(--shadow); }
+  .card:active { transform: scale(.97); }
+  .card img {
+    width: 64px; height: 64px;
+    image-rendering: pixelated;
+    background: #000;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+  .card .name { font-size: 14px; font-weight: 600; }
+  .card .genre { font-size: 11px; color: var(--muted); }
+
+  /* ---- Emulator stage ---- */
+  #stage {
+    display: none;
+    flex-direction: column; align-items: center;
+    width: 100%; max-width: 980px;
+    padding: 8px 20px 24px;
+    gap: 14px;
+  }
+  #stage.active { display: flex; }
+
+  .emulator-row {
+    display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; justify-content: center;
+  }
+
+  .screen-wrap {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+  }
+  #screen {
+    width: 256px; height: 256px;
+    image-rendering: pixelated;
+    background: #000;
+    border: 3px solid var(--border);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+    touch-action: none;
+  }
+
+  .controls {
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
+    min-width: 200px;
+  }
+  .pad-row { display: flex; align-items: center; gap: 10px; }
+  .btn {
+    width: 52px; height: 52px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    background: var(--panel2);
+    color: var(--text);
+    font-size: 13px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; user-select: none;
+    transition: background .1s, border-color .1s, transform .08s;
+    touch-action: none;
+  }
+  .btn:active, .btn.held { background: var(--accent); border-color: var(--accent); transform: scale(.92); }
+  .btn.small { width: 42px; height: 42px; font-size: 11px; }
+  .btn.dir { background: var(--panel); }
+
+  .pad {
+    position: relative;
+    width: 130px; height: 130px;
+  }
+  .pad .btn.up    { position: absolute; top: 0; left: 50%; transform: translateX(-50%); }
+  .pad .btn.down  { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); }
+  .pad .btn.left  { position: absolute; left: 0; top: 50%; transform: translateY(-50%); }
+  .pad .btn.right { position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
+
+  .ab-row { display: flex; gap: 14px; }
+  .ab-row .btn { width: 60px; height: 60px; }
+
+  .side-col {
+    display: flex; flex-direction: column; gap: 8px;
+    width: 240px;
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+  }
+  .panel h3 {
+    margin: 0 0 8px; font-size: 13px; color: var(--muted);
+    text-transform: uppercase; letter-spacing: .5px;
+  }
+  #log {
+    background: #0a0d12;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    height: 180px;
+    overflow-y: auto;
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    font-size: 11px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  #log .line { color: var(--text); }
+  #log .line.err { color: var(--danger); }
+  #log .line.sys { color: var(--muted); }
+  #log .line.ready { color: var(--accent2); font-weight: 700; }
+
+  .status-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .pill {
+    font-size: 12px; font-weight: 600;
+    padding: 4px 12px; border-radius: 20px;
+    border: 1px solid var(--border);
+    background: var(--panel2);
+    color: var(--muted);
+  }
+  .pill.ready { color: var(--accent2); border-color: var(--accent2); }
+  .pill.loading { color: var(--accent); border-color: var(--accent); }
+  .pill.error { color: var(--danger); border-color: var(--danger); }
+
+  button.back-btn {
+    background: var(--panel2); border: 1px solid var(--border);
+    color: var(--text); padding: 8px 18px; border-radius: 8px;
+    cursor: pointer; font-size: 13px; font-weight: 600;
+  }
+  button.back-btn:hover { border-color: var(--danger); }
+
+  .keymap { font-size: 11px; color: var(--muted); text-align: center; line-height: 1.6; }
+  .keymap kbd {
+    background: var(--panel2); border: 1px solid var(--border);
+    border-radius: 4px; padding: 1px 6px; font-family: monospace; font-size: 10px;
+  }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1><span class="accent">MicroArcade</span> — Thumby Color Web Emulator</h1>
+  <p>Pick a cartridge to boot it on the official TinyCircuits MicroPython / WASM runtime.</p>
+</header>
+
+<!-- Game picker -->
+<div id="picker"></div>
+
+<!-- Emulator stage -->
+<div id="stage">
+  <div class="status-row">
+    <button class="back-btn" id="backBtn">← Back</button>
+    <span class="pill loading" id="status">Loading…</span>
+    <span class="pill" id="fps">0 fps</span>
+  </div>
+
+  <div class="emulator-row">
+    <div class="screen-wrap">
+      <canvas id="screen" width="128" height="128"></canvas>
+      <div class="keymap">
+        <kbd>↑↓←→</kbd> D-pad &nbsp; <kbd>Z</kbd> A &nbsp; <kbd>X</kbd> B &nbsp; <kbd>Enter</kbd> Menu
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="pad">
+        <div class="btn dir up"    data-btn="UP">▲</div>
+        <div class="btn dir left"  data-btn="LEFT">◀</div>
+        <div class="btn dir right" data-btn="RIGHT">▶</div>
+        <div class="btn dir down"  data-btn="DOWN">▼</div>
+      </div>
+      <div class="pad-row">
+        <div class="btn small" data-btn="MENU">MENU</div>
+      </div>
+      <div class="ab-row">
+        <div class="btn" data-btn="A">A</div>
+        <div class="btn" data-btn="B">B</div>
+      </div>
+    </div>
+
+    <div class="side-col">
+      <div class="panel">
+        <h3>Console</h3>
+        <div id="log"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+// ── Button bitmask constants (match the Thumby Color engine_io C module) ──
+const BTN = { A: 1, B: 2, UP: 4, DOWN: 8, LEFT: 16, RIGHT: 32, LB: 64, RB: 128, MENU: 256 };
+
+const $ = (id) => document.getElementById(id);
+const picker = $("picker");
+const stage = $("stage");
+const canvas = $("screen");
+const ctx = canvas.getContext("2d");
+const logEl = $("log");
+const statusEl = $("status");
+const fpsEl = $("fps");
+
+let mp = null;            // { _module, FS, globals }
+let currentGame = null;   // game name
+let pressedMask = 0;      // current button bitmask
+let rafId = null;
+let lastFrameTime = performance.now();
+let frameCount = 0;
+let fpsAccum = 0;
+let fpsFrames = 0;
+
+// ── Logging ──────────────────────────────────────────────────────────────
+function logLine(text, cls = "") {
+  const div = document.createElement("div");
+  div.className = "line " + cls;
+  div.textContent = text;
+  logEl.appendChild(div);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+function setStatus(text, cls) {
+  statusEl.textContent = text;
+  statusEl.className = "pill " + cls;
+}
+
+// ── RGB565 → ImageData ───────────────────────────────────────────────────
+const _imgData = ctx.createImageData(128, 128);
+function drawRgb565(heap, ptr) {
+  const d = _imgData.data;
+  for (let i = 0, p = ptr; i < 128 * 128; i++, p += 2) {
+    const r5 = (heap[p] >> 3) & 0x1f;
+    const g6 = ((heap[p] << 3) | (heap[p + 1] >> 5)) & 0x3f;
+    const b5 = (heap[p + 1] >> 3) & 0x1f;
+    const o = i * 4;
+    d[o]     = (r5 << 3) | (r5 >> 2);
+    d[o + 1] = (g6 << 2) | (g6 >> 4);
+    d[o + 2] = (b5 << 3) | (b5 >> 2);
+    d[o + 3] = 255;
+  }
+  ctx.putImageData(_imgData, 0, 0);
+}
+
+// ── JS globals the WASM runtime calls back into ──────────────────────────
+globalThis.self = globalThis;
+globalThis.main_call = () => {};
+globalThis.get_pressed_buttons = () => pressedMask;
+globalThis.update_display = (ptr) => {
+  if (mp && mp._module) {
+    drawRgb565(mp._module.HEAPU8.buffer, ptr);
+  }
+};
+
+// ── Run Python code in the WASM runtime ─────────────────────────────────
+async function runPython(code) {
+  const M = mp._module;
+  const len = M.lengthBytesUTF8(code);
+  const buf = M._malloc(len + 1);
+  M.stringToUTF8(code, buf, len + 1);
+  const value = M._malloc(12);
+  M.setValue(value, 0, "i32");
+  try {
+    await M.ccall("mp_js_do_exec_async", "number", ["pointer", "number", "pointer"],
+      [buf, len, value], { async: true });
+    const kind = M.getValue(value, "i32");
+    if (kind === -1) {
+      const strLen = M.getValue(value + 4, "i32");
+      const strPtr = M.getValue(value + 8, "i32");
+      const raw = M.UTF8ToString(strPtr, strLen);
+      M._free(strPtr);
+      const [errType, errMsg] = raw.split("\x04");
+      throw new Error(errMsg || errType || "PythonError");
+    }
+    return kind;
+  } finally {
+    M._free(buf);
+    M._free(value);
+  }
+}
+
+// ── Fetch with concurrency limit ─────────────────────────────────────────
+async function fetchLimited(urls, limit = 8) {
+  const results = [];
+  let idx = 0;
+  async function worker() {
+    while (idx < urls.length) {
+      const i = idx++;
+      results[i] = await fetch(urls[i]).then(r => {
+        if (!r.ok) throw new Error(`HTTP ${r.status} for ${urls[i].href}`);
+        return r.arrayBuffer();
+      });
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, urls.length) }, worker));
+  return results;
+}
+
+function resolveUrl(rel) {
+  return new URL(rel, import.meta.url);
+}
+
+// ── Mount a game's files into the WASM filesystem ───────────────────────
+async function mountGame(name, entry) {
+  const target = `/games/${name}`;
+  // Build absolute URLs for every file in the manifest.
+  const baseDir = resolveUrl(entry.dir + "/");
+  const urls = entry.files.map(f => new URL(f, baseDir));
+  const buffers = await fetchLimited(urls);
+
+  mp.FS.mkdirTree(target);
+  entry.files.forEach((rel, i) => {
+    const dst = `${target}/${rel}`;
+    mp.FS.mkdirTree(dst.substring(0, dst.lastIndexOf("/")));
+    mp.FS.writeFile(dst, new Uint8Array(buffers[i]));
+  });
+}
+
+// ── Boot code: initialize a game and expose a per-frame tick ────────────
+function bootCode(name) {
+  const target = `/games/${name}`;
+  return `
+import sys, os, engine_main, engine_save
+for _m in ("main", "themes", "storage", "save", "audio_haptics", "audio",
+           "pong_engine", "renderer", "moto_engine", "level_catalog",
+           "game_core", "gfx", "levels", "platform_engine",
+           "digdug_engine", "entities", "sprites", "constants",
+           "pacman_engine", "maze"):
+    sys.modules.pop(_m, None)
+engine_save._init_saves_dir("/Saves/Games/${name}")
+sys.path.append("${target}")
+os.chdir("${target}")
+import main as _game_main
+_game_main.emu_setup()
+def __emu_tick(n=1):
+    for _ in range(n):
+        _game_main.emu_tick()
+print("__EMU_READY__")
+`;
+}
+
+// ── Initialize the WASM runtime ─────────────────────────────────────────
+async function initRuntime() {
+  logLine("Loading MicroPython WASM runtime…", "sys");
+  const { loadMicroPython } = await import(resolveUrl("vendor/micropython.mjs").href);
+  mp = await loadMicroPython({
+    stdout: (line) => logLine(String(line), line.includes("__EMU_READY__") ? "ready" : ""),
+    stderr: (line) => logLine(String(line), "err"),
+    heapsize: (520 * 1000) + (2 * 1024 * 1024),
+    linebuffer: true,
+  });
+  mp.FS.mkdirTree("/system");
+  mp.FS.mkdirTree("/games");
+  mp.FS.mkdirTree("/Saves");
+  logLine("Runtime ready.", "sys");
+}
+
+// ── Frame loop ──────────────────────────────────────────────────────────
+function frameLoop(now) {
+  rafId = requestAnimationFrame(frameLoop);
+  const dt = now - lastFrameTime;
+  lastFrameTime = now;
+  fpsAccum += dt;
+  fpsFrames++;
+  if (fpsAccum >= 500) {
+    fpsEl.textContent = Math.round(1000 / (fpsAccum / fpsFrames)) + " fps";
+    fpsAccum = 0;
+    fpsFrames = 0;
+  }
+  runPython("__emu_tick(1)").catch((err) => {
+    logLine("Tick error: " + err.message, "err");
+    setStatus("Error", "error");
+    cancelAnimationFrame(rafId);
+    rafId = null;
+  });
+}
+
+// ── Boot a selected game ────────────────────────────────────────────────
+async function bootGame(name, entry) {
+  try {
+    setStatus("Mounting…", "loading");
+    await mountGame(name, entry);
+    setStatus("Booting…", "loading");
+    await runPython(bootCode(name));
+    setStatus("Ready", "ready");
+    frameCount = 0;
+    lastFrameTime = performance.now();
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(frameLoop);
+  } catch (err) {
+    logLine("Boot failed: " + err.message, "err");
+    setStatus("Error", "error");
+  }
+}
+
+// ── Build the game picker ───────────────────────────────────────────────
+async function buildPicker() {
+  let manifest;
+  try {
+    const resp = await fetch(resolveUrl("games-manifest.json"));
+    manifest = await resp.json();
+  } catch (err) {
+    picker.innerHTML = `<p style="color:var(--danger)">Failed to load games-manifest.json: ${err.message}</p>`;
+    return;
+  }
+
+  const genres = {
+    "ThumbPong": "Pong",
+    "Micro-Moto": "Platformer",
+    "SpriteBound": "Platformer",
+    "Dig-Dug": "Arcade",
+    "Pacman": "Arcade",
+  };
+
+  for (const [name, entry] of Object.entries(manifest)) {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.dataset.game = name;
+
+    const iconUrl = resolveUrl(`${entry.dir}/icon.bmp`).href;
+    card.innerHTML = `
+      <img src="${iconUrl}" alt="${name} icon" onerror="this.style.visibility='hidden'" />
+      <div class="name">${name}</div>
+      <div class="genre">${genres[name] || ""}</div>
+    `;
+    card.addEventListener("click", () => startGame(name, entry));
+    picker.appendChild(card);
+  }
+}
+
+async function startGame(name, entry) {
+  picker.classList.add("hidden");
+  stage.classList.add("active");
+  logEl.innerHTML = "";
+  currentGame = name;
+  if (!mp) {
+    await initRuntime();
+  }
+  await bootGame(name, entry);
+}
+
+function backToPicker() {
+  if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+  stage.classList.remove("active");
+  picker.classList.remove("hidden");
+  currentGame = null;
+}
+
+// ── Keyboard controls ────────────────────────────────────────────────────
+const keyMap = {
+  "ArrowUp": "UP", "ArrowDown": "DOWN", "ArrowLeft": "LEFT", "ArrowRight": "RIGHT",
+  "z": "A", "Z": "A", "x": "B", "X": "B",
+  "Enter": "MENU",
+};
+window.addEventListener("keydown", (e) => {
+  if (!currentGame) return;
+  const btn = keyMap[e.key];
+  if (btn) {
+    pressedMask |= BTN[btn];
+    e.preventDefault();
+  }
+});
+window.addEventListener("keyup", (e) => {
+  const btn = keyMap[e.key];
+  if (btn) {
+    pressedMask &= ~BTN[btn];
+    e.preventDefault();
+  }
+});
+
+// ── Touch / pointer controls ─────────────────────────────────────────────
+function bindButton(el, btnName) {
+  const on = (e) => {
+    e.preventDefault();
+    el.classList.add("held");
+    pressedMask |= BTN[btnName];
+  };
+  const off = (e) => {
+    e.preventDefault();
+    el.classList.remove("held");
+    pressedMask &= ~BTN[btnName];
+  };
+  el.addEventListener("pointerdown", on);
+  el.addEventListener("pointerup", off);
+  el.addEventListener("pointerleave", off);
+  el.addEventListener("pointercancel", off);
+}
+document.querySelectorAll(".btn[data-btn]").forEach((el) => {
+  bindButton(el, el.dataset.btn);
+});
+
+$("backBtn").addEventListener("click", backToPicker);
+
+// ── Start ───────────────────────────────────────────────────────────────
+buildPicker().catch((err) => {
+  picker.innerHTML = `<p style="color:var(--danger)">Failed to build picker: ${err.message}</p>`;
+});
+</script>
+</body>
+</html>

@@ -149,7 +149,8 @@ class TestDigDugUnitAndSimulation(unittest.TestCase):
             return True
 
         engine.tick = factory_tick
-        import main  # main.py runs immediately, matching firmware execfile behavior
+        import main  # run() is guarded under __main__; drive it explicitly
+        main.run()
 
         self.assertGreater(self.emu.fb.draw_calls, 100)
         self.assertEqual(self.emu.tick_count, 2)

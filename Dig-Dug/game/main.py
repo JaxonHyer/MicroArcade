@@ -278,63 +278,95 @@ def handle_gameover(game, inp, ah):
         game.start_attract_demo()
 
 
-def run():
+# Web-emulator components (module-level so the browser can drive one frame
+# at a time via emu_setup()/emu_tick() without entering the infinite run loop).
+_store = None
+_ah = None
+_game = None
+_renderer = None
+
+
+def _create():
+    global _store, _ah, _game, _renderer
     engine.fps_limit(60)
     try:
         engine_draw.set_background_color(BLACK)
     except Exception:
         pass
 
-    store = SaveStore()
-    ah = AudioHaptics(
-        sound_on=bool(store.get("sound_on")),
-        rumble_on=bool(store.get("rumble_on")),
+    _store = SaveStore()
+    _ah = AudioHaptics(
+        sound_on=bool(_store.get("sound_on")),
+        rumble_on=bool(_store.get("rumble_on")),
     )
-    game = DigDugGame(store, ah)
+    _game = DigDugGame(_store, _ah)
     _hw_gc()
-    renderer = Renderer()
+    _renderer = Renderer()
     _hw_gc()
 
+
+def _frame():
+    store, ah, game, renderer = _store, _ah, _game, _renderer
+    dt = frame_dt()
+
+    ah.update(dt * 1000.0)
+    inp = read_inputs()
+
+    running = True
+    if game.state == "title":
+        running = handle_title(game, inp, store, ah)
+        if running:
+            game.step_simulation(dt, inp)
+    elif game.state == "options":
+        handle_options(game, inp, store, ah)
+        game.step_simulation(dt, inp)
+    elif game.state == "playing":
+        if inp["lb_just"]:
+            cycle_palette(game, store, ah, -1)
+        elif inp["rb_just"]:
+            cycle_palette(game, store, ah, 1)
+
+        if inp["menu_just"]:
+            ah.stop_walk()
+            ah.stop_rumble()
+            ah.play("menu_ok")
+            game.pause_idx = 0
+            game.state = "paused"
+        else:
+            game.step_simulation(dt, inp)
+    elif game.state == "paused":
+        handle_pause(game, inp, store, ah)
+    elif game.state == "gameover":
+        handle_gameover(game, inp, ah)
+
+    if running:
+        renderer.render(game)
+    return running
+
+
+def run():
+    _create()
     running = True
     try:
         while running:
             if engine.tick():
-                dt = frame_dt()
-
-                ah.update(dt * 1000.0)
-                inp = read_inputs()
-
-                if game.state == "title":
-                    running = handle_title(game, inp, store, ah)
-                    if running:
-                        game.step_simulation(dt, inp)
-                elif game.state == "options":
-                    handle_options(game, inp, store, ah)
-                    game.step_simulation(dt, inp)
-                elif game.state == "playing":
-                    if inp["lb_just"]:
-                        cycle_palette(game, store, ah, -1)
-                    elif inp["rb_just"]:
-                        cycle_palette(game, store, ah, 1)
-
-                    if inp["menu_just"]:
-                        ah.stop_walk()
-                        ah.stop_rumble()
-                        ah.play("menu_ok")
-                        game.pause_idx = 0
-                        game.state = "paused"
-                    else:
-                        game.step_simulation(dt, inp)
-                elif game.state == "paused":
-                    handle_pause(game, inp, store, ah)
-                elif game.state == "gameover":
-                    handle_gameover(game, inp, ah)
-
-                if running:
-                    renderer.render(game)
+                running = _frame()
     finally:
-        store.save_all()
-        ah.cleanup()
+        _store.save_all()
+        _ah.cleanup()
 
 
-run()
+def emu_setup():
+    """Initialize game state for the web emulator (no infinite loop)."""
+    _create()
+
+
+def emu_tick():
+    """Advance exactly one emulated frame for the web emulator."""
+    while not engine.tick():
+        pass
+    _frame()
+
+
+if __name__ == "__main__":
+    run()

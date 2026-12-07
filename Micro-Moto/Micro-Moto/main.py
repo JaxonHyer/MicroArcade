@@ -44,33 +44,64 @@ def handle_events(game, ah):
             ah.rumble(0.5, 120)
 
 
-def run():
-    engine.fps_limit(60)
-    store = SaveStore()
-    ah = AudioHaptics(
-        sound_on=bool(store.get("sound_on")),
-        rumble_on=bool(store.get("rumble_on")),
-    )
-    game = MotoGame(store)
-    renderer = Renderer()
+# Web-emulator components (module-level so the browser can drive one frame
+# at a time via emu_setup()/emu_tick() without entering the infinite run loop).
+_store = None
+_ah = None
+_game = None
+_renderer = None
 
+
+def _create():
+    global _store, _ah, _game, _renderer
+    engine.fps_limit(60)
+    _store = SaveStore()
+    _ah = AudioHaptics(
+        sound_on=bool(_store.get("sound_on")),
+        rumble_on=bool(_store.get("rumble_on")),
+    )
+    _game = MotoGame(_store)
+    _renderer = Renderer()
+
+
+def _frame():
+    store, ah, game, renderer = _store, _ah, _game, _renderer
+    dt = engine.dt()
+    if dt <= 0.0 or dt > 0.08:
+        dt = 1.0 / 60.0
+    ah.update(dt * 1000.0)
+    inp = read_inputs()
+    game.step(dt, inp)
+    handle_events(game, ah)
+    renderer.render(game)
+    if game.quit:
+        return False
+    return True
+
+
+def run():
+    _create()
     running = True
     try:
         while running:
             if engine.tick():
-                dt = engine.dt()
-                if dt <= 0.0 or dt > 0.08:
-                    dt = 1.0 / 60.0
-                ah.update(dt * 1000.0)
-                inp = read_inputs()
-                game.step(dt, inp)
-                handle_events(game, ah)
-                renderer.render(game)
-                if game.quit:
-                    running = False
+                running = _frame()
     finally:
-        store.save_all()
-        ah.cleanup()
+        _store.save_all()
+        _ah.cleanup()
 
 
-run()
+def emu_setup():
+    """Initialize game state for the web emulator (no infinite loop)."""
+    _create()
+
+
+def emu_tick():
+    """Advance exactly one emulated frame for the web emulator."""
+    while not engine.tick():
+        pass
+    _frame()
+
+
+if __name__ == "__main__":
+    run()
