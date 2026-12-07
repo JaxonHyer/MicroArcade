@@ -10,20 +10,22 @@ folder you copy onto the Thumby Color's `/Games/` filesystem.
 | --- | --- | --- |
 | [ThumbPong](ThumbPong/README.md) | Pong | 1P vs AI (4 difficulties), 2P local, Arcade power-ups, 5 themes, SFX + haptics |
 | [Micro-Moto](Micro-Moto/README.md) | Motorcycle platformer | 50-level roadmap, physics, ramps, checkpoints, hazards |
-| [SpriteBound](SpriteBound/README.md) | Vertical platformer | 3 hand-authored stages, springs / vanishing / summit platforms |
+| [SpriteBound](SpriteBound/README.md) | Vertical platformer | 3 themed stages, 40 pre-generated BMP assets, gems, stompable enemies, moving / crumbling / spring platforms, coyote time + jump buffering, particles, SFX + haptics |
 | [Dig-Dug](Dig-Dug/README.md) | Arcade action / maze digger | Authentic 1982 Namco mechanics, Pooka & Fygar AI, rocks, veggies, walk-synced music, official WASM headless emulator |
+| [PAC-MAN](Pacman/README.md) | Arcade maze chase | Authentic 1980 Namco mechanics (Table A.1 speeds, 4 ghost AIs, Cruise Elroy, dot counters, 3 intermissions), dual FULL & 1:1 ZOOM views, 5 themes, 18 WAV SFX + haptics |
 
 ## Repository layout
 
 ```
 ThumbPong/          game sources (ThumbPong/), tests (tests/), asset generator (tools/)
 Micro-Moto/         game sources (Micro-Moto/), tests (tests/)
-SpriteBound/        game sources (game/), tests (tests/)
+SpriteBound/        game sources (SpriteBound/), pre-generated BMP/WAV assets, tests (tests/), asset builder (tools/)
 Dig-Dug/            game sources (game/), official headless emulator (emulator/), tests (tests/), asset generator (tools/)
+Pacman/             game sources (Pacman/), pre-generated WAV SFX + icon, tests (tests/), asset generator (tools/)
 tools/              shared headless Thumby Color emulator + icon generator
 ```
 
-Each game's runtime folder (`ThumbPong/`, `Micro-Moto/Micro-Moto/`, `SpriteBound/game/`, `Dig-Dug/game/`)
+Each game's runtime folder (`ThumbPong/`, `Micro-Moto/Micro-Moto/`, `SpriteBound/SpriteBound/`, `Dig-Dug/game/`, `Pacman/Pacman/`)
 is what you copy to `/Games/<GameName>/` on the device.
 
 ## Running the tests
@@ -35,12 +37,13 @@ python3 -m unittest discover -s ThumbPong/tests -v
 python3 -m unittest discover -s Micro-Moto/tests -v
 python3 -m unittest discover -s SpriteBound/tests -v
 python3 -m unittest discover -s Dig-Dug/tests -v
+python3 -m unittest discover -s Pacman/tests -v
 ```
 
 Or run everything at once:
 
 ```bash
-for t in ThumbPong/tests Micro-Moto/tests SpriteBound/tests Dig-Dug/tests; do
+for t in ThumbPong/tests Micro-Moto/tests SpriteBound/tests Dig-Dug/tests Pacman/tests; do
   python3 -m unittest discover -s "$t" -v
 done
 ```
@@ -48,10 +51,12 @@ done
 ## Building launcher icons
 
 ```bash
-python3 tools/generate_thumby_icon.py SpriteBound/game/icon.bmp
 python3 tools/generate_thumby_icon.py Micro-Moto/Micro-Moto/icon.bmp
-# ThumbPong also ships an asset generator for its icon + SFX:
+# SpriteBound, ThumbPong, Dig-Dug and PAC-MAN also ship asset builders for icons, art and SFX:
+python3 SpriteBound/tools/generate_assets.py
 python3 ThumbPong/tools/generate_assets.py
+python3 Dig-Dug/tools/generate_assets.py
+python3 Pacman/tools/generate_assets.py
 ```
 
 ## Requirements

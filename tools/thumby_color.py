@@ -68,6 +68,36 @@ class FrameBuffer:
             self.pixels[y * self.w + x] = color
         self.draw_calls += 1
 
+    def blit(self, src, x, y, key=-1):
+        """Blit a source image (any object exposing pixels565/width/height or
+        pixels/w/h) with transparency for pixels equal to `key`.  Mirrors the
+        device framebuf.blit used by real Thumby Color games."""
+        self.draw_calls += 1
+        px = None
+        w = h = 0
+        if hasattr(src, "pixels565") and hasattr(src, "width"):
+            px = src.pixels565
+            w = src.width
+            h = src.height
+        elif hasattr(src, "pixels") and hasattr(src, "w"):
+            px = src.pixels
+            w = src.w
+            h = src.h
+        if px is None:
+            return
+        for row in range(h):
+            dy = y + row
+            if dy < 0 or dy >= self.h:
+                continue
+            base = row * w
+            for col in range(w):
+                c = px[base + col]
+                if c == key:
+                    continue
+                dx = x + col
+                if 0 <= dx < self.w:
+                    self.pixels[dy * self.w + dx] = c
+
 
 class HeadlessThumbyColor:
     """Installable emulator context for Python unit tests and simulations."""

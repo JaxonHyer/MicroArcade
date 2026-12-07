@@ -21,6 +21,7 @@ def run_emulator(
     seed_saves=None,
     png_scale=3,
     sample_regions=None,
+    heap_size=None,
     timeout=90,
 ):
     """Execute a headless Thumby Color emulator session and return the JSON report."""
@@ -34,6 +35,8 @@ def run_emulator(
         "screenshotDir": screenshot_dir,
         "pngScale": png_scale,
     }
+    if heap_size is not None:
+        config["heapSize"] = int(heap_size)
     if python_script is not None:
         config["pythonScript"] = python_script
     if seed_saves is not None:

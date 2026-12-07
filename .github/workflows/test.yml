@@ -23,5 +23,7 @@ jobs:
         run: python3 -m unittest discover -s SpriteBound/tests -v
       - name: Run Dig-Dug tests (unit + headless official Thumby Color IDE emulator)
         run: python3 -m unittest discover -s Dig-Dug/tests -v
+      - name: Run PAC-MAN tests (unit + headless official Thumby Color IDE emulator)
+        run: python3 -m unittest discover -s Pacman/tests -v
       - name: Compile-check all game sources and tools
-        run: python3 -m compileall -q ThumbPong/ThumbPong Micro-Moto/Micro-Moto SpriteBound/game Dig-Dug/game Dig-Dug/tools tools
+        run: python3 -m compileall -q ThumbPong/ThumbPong Micro-Moto/Micro-Moto SpriteBound/SpriteBound SpriteBound/tools Dig-Dug/game Dig-Dug/tools Pacman/Pacman Pacman/tools tools
