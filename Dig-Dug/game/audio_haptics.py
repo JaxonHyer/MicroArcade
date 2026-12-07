@@ -1,4 +1,11 @@
-# 4-channel WAV SFX, Step-Synced Dig Dug Walking Melody, Haptic Rumble, and Front RGB LED
+# 4-channel WAV SFX (XIP Flash Scratch backed), Step-Synced Walking Melody, Rumble & RGB LED
+
+import sys
+
+try:
+    import gc
+except ImportError:
+    gc = None
 
 try:
     import engine_audio
@@ -13,7 +20,6 @@ except ImportError:
     engine_io = None
 
 
-# Iconic bouncy Dig Dug step-synced walking riff (None = brief rhythmic rest)
 WALK_RIFF_NORMAL = (
     "walk_g5", "walk_g5", "walk_g5", "walk_g5",
     "walk_g5", "walk_g5", "walk_ds5", "walk_e5",
@@ -25,7 +31,6 @@ WALK_RIFF_NORMAL = (
     "walk_a5", "walk_g5", "walk_e5", None,
 )
 
-# Transposed urgent Hurry-Up / Last-Enemy-Escape walking riff
 WALK_RIFF_FAST = (
     "walk_c6", "walk_c6", "walk_c6", "walk_c6",
     "walk_c6", "walk_a5", "walk_g5", "walk_a5",
@@ -82,15 +87,19 @@ class AudioHaptics:
             engine_audio.set_volume(0.85)
         except Exception:
             pass
+        # Store WAV PCM in RP2350's dedicated 2 MB Flash Scratch space (in_ram=False default)
+        # so zero audio sample buffers consume the constrained MicroPython GC heap!
         for name in self._channels:
             path = "sfx/" + name + ".wav"
             try:
-                self._sfx[name] = WaveSoundResource(path, True)
+                self._sfx[name] = WaveSoundResource(path)
             except Exception:
                 try:
-                    self._sfx[name] = WaveSoundResource(path)
+                    self._sfx[name] = WaveSoundResource(path, True)
                 except Exception:
                     pass
+        if gc is not None and sys.platform == "rp2":
+            gc.collect()
 
     def play(self, name):
         if not self.sound_on or engine_audio is None:
@@ -100,7 +109,6 @@ class AudioHaptics:
             return
         ch = self._channels.get(name, 0)
         if ch == 3:
-            # Pause walking channel briefly during fanfare/jingle
             self._jingle_lock_ms = 420.0
             self.stop_walk()
         try:
@@ -123,7 +131,6 @@ class AudioHaptics:
                     pass
 
     def update_walk_music(self, dt_s, is_walking, fast_mode=False):
-        """Play iconic Dig Dug melody ONLY while Dig Dug is actively moving; pause in place on stop."""
         if not self.sound_on or not is_walking or self._jingle_lock_ms > 0.0:
             self.stop_walk()
             return
@@ -133,7 +140,6 @@ class AudioHaptics:
 
         if not self._was_walking:
             self._was_walking = True
-            # Play next note immediately on movement resume!
             self._walk_timer = 0.0
 
         self._walk_timer -= dt_s

@@ -158,6 +158,62 @@ print("WASM_VERIFIED_HIGH_SCORE=" + str(store2.get("high_score")))
         joined_out = "\n".join(report["stdout"])
         self.assertIn("WASM_VERIFIED_HIGH_SCORE=12", joined_out)
 
+    def test_rp2350_hardware_boot_memory_budget_and_firmware_launcher_flow(self):
+        """Verify RP2350 hardware boot budget (<175KB uncollected) & real firmware /main.py flow."""
+        # Exact firmware /main.py boot flow from TinyCircuits-Tiny-Game-Engine/filesystem/main.py
+        firmware_boot_script = """
+import sys, os, gc
+sys.path.insert(0, "/system")
+from util import dirname, read_and_delete
+import engine_main
+import engine, engine_draw, engine_io, engine_save
+
+with open("/_run_on_boot", "w") as f:
+    f.write("Games/Dig-Dug/main.py")
+
+run_on_boot = read_and_delete("/_run_on_boot")
+game_dir = dirname(run_on_boot)
+sys.path.append("/" + game_dir)
+os.chdir(game_dir)
+engine_save._init_saves_dir("/Saves/" + game_dir)
+
+from storage import SaveStore
+from audio_haptics import AudioHaptics
+from digdug_engine import DigDugGame
+from renderer import Renderer
+
+engine.disable_fps_limit()
+store = SaveStore()
+ah = AudioHaptics(True, True)
+game = DigDugGame(store, ah)
+renderer = Renderer()
+
+if engine.tick():
+    renderer.render(game)
+
+boot_alloc = gc.mem_alloc()
+print("BOOT_UNCOLLECTED_BYTES=" + str(boot_alloc))
+assert boot_alloc < 175 * 1024, f"Boot allocation {boot_alloc} exceeds RP2350 hardware budget!"
+
+# Also verify active gameplay frame render allocates minimal heap (<256B/render)
+game.start_new_game(1)
+game._carve_center_shaft()
+game.phase = "play"
+if engine.tick():
+    renderer.render(game)
+b0 = gc.mem_alloc()
+renderer.render(game)
+b1 = gc.mem_alloc()
+render_churn = b1 - b0
+print("RENDER_FRAME_CHURN_BYTES=" + str(render_churn))
+assert render_churn < 256, f"Per-frame render churn {render_churn} too high for 60Hz RP2350!"
+"""
+        report = run_emulator(max_frames=50, python_script=firmware_boot_script, uncap_fps=True)
+        self.assertTrue(report["ok"], f"RP2350 hardware boot/memory check failed: {report}")
+        joined = "\n".join(report["stdout"])
+        self.assertIn("BOOT_UNCOLLECTED_BYTES=", joined)
+        self.assertIn("RENDER_FRAME_CHURN_BYTES=", joined)
+
     def test_realtime_60fps_mode_in_official_emulator(self):
         """Verify unmodified 60Hz real-time wall-clock execution (`uncap_fps=False`)."""
         report = run_emulator(

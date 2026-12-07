@@ -1,35 +1,130 @@
 # Dig-Dug for Thumby Color (MicroPython / Tiny Game Engine)
+import sys
+import time
 import engine_main
 
 import engine
 import engine_draw
 import engine_io
 
+try:
+    import gc
+except ImportError:
+    gc = None
+
+
+def _hw_gc():
+    # On RP2350 hardware ("rp2"), collect transient parser ASTs between module imports
+    # so the ~200 KB MicroPython GC heap stays largely free; skip on WASM Asyncify.
+    if gc is not None and sys.platform == "rp2":
+        gc.collect()
+
+
+_hw_gc()
 from constants import BLACK, PALETTE_MODE_NAMES
 from storage import SaveStore
 from audio_haptics import AudioHaptics
+_hw_gc()
 from digdug_engine import DigDugGame
+_hw_gc()
 from renderer import Renderer
+_hw_gc()
+
+
+# engine.dt() did not exist on early production firmware (it was added
+# 2024-11-08).  Use it when available, otherwise derive dt from MicroPython's
+# stable ticks_ms API.  The CPython fallback exists only for desktop tests.
+_ENGINE_DT = getattr(engine, "dt", None)
+_TICKS_MS = getattr(time, "ticks_ms", None)
+_TICKS_DIFF = getattr(time, "ticks_diff", None)
+if _TICKS_MS is None:
+    _TICKS_MS = lambda: int(time.monotonic() * 1000.0)
+if _TICKS_DIFF is None:
+    _TICKS_DIFF = lambda new, old: new - old
+_LAST_TICK_MS = _TICKS_MS()
+
+
+def frame_dt():
+    global _LAST_TICK_MS
+    if _ENGINE_DT is not None:
+        try:
+            dt = float(_ENGINE_DT())
+            if (1.0 / 120.0) <= dt <= 0.05:
+                return dt
+        except Exception:
+            pass
+    now = _TICKS_MS()
+    elapsed_ms = _TICKS_DIFF(now, _LAST_TICK_MS)
+    _LAST_TICK_MS = now
+    dt = elapsed_ms * 0.001
+    if dt < (1.0 / 120.0) or dt > 0.05:
+        return 1.0 / 60.0
+    return dt
+
+
+def button_pressed(name):
+    btn = getattr(engine_io, name, None)
+    return bool(btn is not None and getattr(btn, "is_pressed", False))
+
+
+def button_just_pressed(name):
+    btn = getattr(engine_io, name, None)
+    return bool(btn is not None and getattr(btn, "is_just_pressed", False))
+
+
+def button_autorepeat(name):
+    btn = getattr(engine_io, name, None)
+    if btn is None:
+        return False
+    return bool(getattr(btn, "is_pressed_autorepeat", False) or getattr(btn, "is_just_pressed", False))
+
+
+def release_buttons():
+    try:
+        rel = getattr(engine_io, "release_all_buttons", None)
+        if rel is not None:
+            rel()
+    except Exception:
+        pass
+
+
+_INP = {
+    "up": False,
+    "down": False,
+    "left": False,
+    "right": False,
+    "up_nav": False,
+    "down_nav": False,
+    "left_just": False,
+    "right_just": False,
+    "a": False,
+    "b": False,
+    "a_just": False,
+    "b_just": False,
+    "lb_just": False,
+    "rb_just": False,
+    "menu_just": False,
+}
 
 
 def read_inputs():
-    return {
-        "up": engine_io.UP.is_pressed,
-        "down": engine_io.DOWN.is_pressed,
-        "left": engine_io.LEFT.is_pressed,
-        "right": engine_io.RIGHT.is_pressed,
-        "up_nav": engine_io.UP.is_pressed_autorepeat or engine_io.UP.is_just_pressed,
-        "down_nav": engine_io.DOWN.is_pressed_autorepeat or engine_io.DOWN.is_just_pressed,
-        "left_just": engine_io.LEFT.is_just_pressed,
-        "right_just": engine_io.RIGHT.is_just_pressed,
-        "a": engine_io.A.is_pressed,
-        "b": engine_io.B.is_pressed,
-        "a_just": engine_io.A.is_just_pressed,
-        "b_just": engine_io.B.is_just_pressed,
-        "lb_just": engine_io.LB.is_just_pressed,
-        "rb_just": engine_io.RB.is_just_pressed,
-        "menu_just": engine_io.MENU.is_just_pressed,
-    }
+    inp = _INP
+    inp["up"] = button_pressed("UP")
+    inp["down"] = button_pressed("DOWN")
+    inp["left"] = button_pressed("LEFT")
+    inp["right"] = button_pressed("RIGHT")
+    inp["up_nav"] = button_autorepeat("UP")
+    inp["down_nav"] = button_autorepeat("DOWN")
+    inp["left_just"] = button_just_pressed("LEFT")
+    inp["right_just"] = button_just_pressed("RIGHT")
+    inp["a"] = button_pressed("A")
+    inp["b"] = button_pressed("B")
+    inp["a_just"] = button_just_pressed("A")
+    inp["b_just"] = button_just_pressed("B")
+    inp["lb_just"] = button_just_pressed("LB")
+    inp["rb_just"] = button_just_pressed("RB")
+    inp["menu_just"] = button_just_pressed("MENU")
+    return inp
 
 
 def cycle_palette(game, store, ah, delta):
@@ -65,7 +160,7 @@ def handle_title(game, inp, store, ah):
 
     if inp["a_just"]:
         ah.play("menu_ok")
-        engine_io.release_all_buttons()
+        release_buttons()
         if game.title_idx in (0, 1):
             game.start_new_game(game.selected_start_round)
         elif game.title_idx == 2:
@@ -87,7 +182,7 @@ def handle_options(game, inp, store, ah):
 
     if inp["b_just"] or inp["menu_just"]:
         ah.play("menu_ok")
-        engine_io.release_all_buttons()
+        release_buttons()
         game.state = "title"
         return
 
@@ -120,14 +215,14 @@ def handle_options(game, inp, store, ah):
             ah.play("menu_move")
         elif game.opt_idx == 5 and inp["a_just"]:
             ah.play("menu_ok")
-            engine_io.release_all_buttons()
+            release_buttons()
             game.state = "title"
 
 
 def handle_pause(game, inp, store, ah):
     if inp["menu_just"] or inp["b_just"]:
         ah.play("menu_ok")
-        engine_io.release_all_buttons()
+        release_buttons()
         game.state = "playing"
         return
 
@@ -147,11 +242,11 @@ def handle_pause(game, inp, store, ah):
     if delta != 0:
         if game.pause_idx == 0 and inp["a_just"]:
             ah.play("menu_ok")
-            engine_io.release_all_buttons()
+            release_buttons()
             game.state = "playing"
         elif game.pause_idx == 1 and inp["a_just"]:
             ah.play("menu_ok")
-            engine_io.release_all_buttons()
+            release_buttons()
             game.start_new_game(game.selected_start_round)
         elif game.pause_idx == 2:
             cycle_palette(game, store, ah, delta)
@@ -167,7 +262,7 @@ def handle_pause(game, inp, store, ah):
             ah.play("menu_move")
         elif game.pause_idx == 5 and inp["a_just"]:
             ah.play("menu_ok")
-            engine_io.release_all_buttons()
+            release_buttons()
             store.record_score(game.score, game.round_num)
             game.start_attract_demo()
 
@@ -175,17 +270,20 @@ def handle_pause(game, inp, store, ah):
 def handle_gameover(game, inp, ah):
     if inp["a_just"]:
         ah.play("menu_ok")
-        engine_io.release_all_buttons()
+        release_buttons()
         game.start_new_game(game.selected_start_round)
     elif inp["b_just"] or inp["menu_just"]:
         ah.play("menu_ok")
-        engine_io.release_all_buttons()
+        release_buttons()
         game.start_attract_demo()
 
 
 def run():
     engine.fps_limit(60)
-    engine_draw.set_background_color(BLACK)
+    try:
+        engine_draw.set_background_color(BLACK)
+    except Exception:
+        pass
 
     store = SaveStore()
     ah = AudioHaptics(
@@ -193,15 +291,15 @@ def run():
         rumble_on=bool(store.get("rumble_on")),
     )
     game = DigDugGame(store, ah)
+    _hw_gc()
     renderer = Renderer()
+    _hw_gc()
 
     running = True
     try:
         while running:
             if engine.tick():
-                dt = engine.dt()
-                if dt < (1.0 / 120.0) or dt > 0.05:
-                    dt = 1.0 / 60.0
+                dt = frame_dt()
 
                 ah.update(dt * 1000.0)
                 inp = read_inputs()

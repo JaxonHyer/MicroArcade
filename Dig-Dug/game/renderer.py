@@ -1,4 +1,4 @@
-# 128x128 RGB565 Renderer for Dig-Dug on Thumby Color
+# 128x128 RGB565 Renderer for Dig-Dug on Thumby Color (4-bit indexed GS4_HMSB terrain cache)
 
 import random
 import engine_draw
@@ -14,16 +14,12 @@ from constants import (
     HUD_H,
     SKY_Y,
     SKY_H,
-    SURFACE_Y,
     DIRT_Y,
     DIRT_H,
     STRATA_H,
     SUB_W,
     SUB_H,
     DIR_RIGHT,
-    DIR_DOWN,
-    DIR_LEFT,
-    DIR_UP,
     DIR_DX,
     DIR_DY,
     BLACK,
@@ -41,7 +37,6 @@ from constants import (
 )
 from sprites import SpriteBank, draw_mini_text, mini_text_width
 
-# Pixel-art block logo for "DIG DUG" on the Title Marquee (37x7 bitmap)
 LOGO_BITMAP = (
     "DDD..III..GGG....DDD..U..U..GGG.",
     "D..D..I..G.......D..D.U..U.G....",
@@ -50,6 +45,13 @@ LOGO_BITMAP = (
     "DDD..III..GGG....DDD...UU...GGG.",
 )
 
+# back_fb() is present on original production firmware. The low-level text and
+# rect helpers arrived in January 2025, so they must stay optional with a pure
+# framebuf fallback for factory devices.
+_GET_BACK_FB = getattr(engine_draw, "back_fb", None)
+_ED_TEXT = getattr(engine_draw, "text", None)
+_ED_RECT = getattr(engine_draw, "rect", None)
+
 
 class Renderer:
     def __init__(self):
@@ -57,64 +59,88 @@ class Renderer:
         self._last_palette_key = None
         self._terrain_buf = None
         self._terrain_fb = None
-        if framebuf is not None:
-            self._terrain_buf = bytearray(SCREEN_W * DIRT_H * 2)
+        self._terrain_pal_buf = None
+        self._terrain_pal_fb = None
+        if framebuf is not None and hasattr(framebuf, "GS4_HMSB"):
+            # 4-bit indexed terrain (7,168 bytes instead of 28,672 bytes!) + 16-entry RGB565 palette
+            self._terrain_buf = bytearray((SCREEN_W * DIRT_H) // 2)
             self._terrain_fb = framebuf.FrameBuffer(
-                self._terrain_buf, SCREEN_W, DIRT_H, framebuf.RGB565
+                self._terrain_buf, SCREEN_W, DIRT_H, framebuf.GS4_HMSB
+            )
+            self._terrain_pal_buf = bytearray(16 * 2)
+            self._terrain_pal_fb = framebuf.FrameBuffer(
+                self._terrain_pal_buf, 16, 1, framebuf.RGB565
             )
 
     def _text_w(self, s, spacing=1.0):
-        if not s:
-            return 0
-        return int(len(s) * 5 + max(0, len(s) - 1) * spacing)
+        return mini_text_width(s)
 
-    def _draw_text(self, s, x, y, color, spacing=1.0, opacity=1.0):
-        engine_draw.text(
-            None, s, color, float(x), float(y), float(spacing), 1.0, float(opacity)
-        )
+    def _draw_text(self, fb, s, x, y, color, spacing=1.0, opacity=1.0):
+        if _ED_TEXT is not None:
+            try:
+                _ED_TEXT(None, s, color, float(x), float(y), float(spacing), 1.0, float(opacity))
+                return
+            except Exception:
+                pass
+        draw_mini_text(fb, s.upper(), int(x), int(y) + 1, color)
 
-    def _draw_centered_text(self, s, y, color, spacing=1.0, opacity=1.0):
-        w = self._text_w(s, spacing)
+    def _draw_centered_text(self, fb, s, y, color, spacing=1.0, opacity=1.0):
+        if _ED_TEXT is not None:
+            w = int(len(s) * 5 + max(0, len(s) - 1) * spacing)
+        else:
+            w = self._text_w(s, spacing)
         x = (SCREEN_W - w) * 0.5
-        self._draw_text(s, x, y, color, spacing, opacity)
+        self._draw_text(fb, s, x, y, color, spacing, opacity)
 
-    # ------------------------------------------------------------------
-    # Offscreen Progressive Tunnel & 4-Layer Dirt Terrain Buffer
-    # ------------------------------------------------------------------
-    def _rebuild_terrain_fb(self, game, scheme):
+    def _draw_panel_bg(self, fb, x, y, w, h, alpha=0.82):
+        if _ED_RECT is not None:
+            try:
+                _ED_RECT(BLACK, x, y, w, h, False, alpha)
+                return
+            except Exception:
+                pass
+        fb.fill_rect(int(x), int(y), int(w), int(h), BLACK)
+
+    def _sync_terrain_palette(self, scheme):
+        pfb = self._terrain_pal_fb
+        if pfb is None:
+            return
+        pfb.pixel(0, 0, BLACK)
+        layers = scheme["layers"]
+        specks = scheme["specks"]
+        for i in range(4):
+            pfb.pixel(1 + i, 0, layers[i])
+            pfb.pixel(5 + i, 0, specks[i])
+
+    def _rebuild_terrain_fb(self, game):
         tfb = self._terrain_fb
         if tfb is None:
             return
-        layers = scheme["layers"]
-        specks = scheme["specks"]
 
-        # Paint 4 strata (28px each) + wavy strata boundary & deterministic arcade dirt speckles
+        # Indices: 0 = dug black tunnel, 1..4 = 4 dirt strata, 5..8 = 4 dirt speckles
         for i in range(4):
             y0 = i * STRATA_H
-            tfb.fill_rect(0, y0, SCREEN_W, STRATA_H, layers[i])
+            cur_idx = 1 + i
+            tfb.fill_rect(0, y0, SCREEN_W, STRATA_H, cur_idx)
             if i > 0:
-                # Subtle organic 1px wave along stratum border
-                prev_col = layers[i - 1]
-                cur_col = layers[i]
+                prev_idx = i
                 for x in range(0, SCREEN_W, 4):
                     if ((x >> 2) & 1) == 0:
-                        tfb.hline(x, y0 - 1, 3, cur_col)
+                        tfb.hline(x, y0 - 1, 3, cur_idx)
                     else:
-                        tfb.hline(x, y0, 3, prev_col)
+                        tfb.hline(x, y0, 3, prev_idx)
 
-        # Deterministic dirt texture speckles
         for i in range(4):
             y0 = i * STRATA_H
-            sp = specks[i]
+            sp_idx = 5 + i
             for ry in range(1, STRATA_H - 1, 3):
                 py = y0 + ry
                 off = (py * 7) % 11
                 for px in range(off, SCREEN_W, 11):
-                    tfb.pixel(px, py, sp)
+                    tfb.pixel(px, py, sp_idx)
                     if px + 5 < SCREEN_W and py + 1 < DIRT_H:
-                        tfb.pixel(px + 5, py + 1, sp)
+                        tfb.pixel(px + 5, py + 1, sp_idx)
 
-        # Re-carve all open sub_dirt regions (preserves tunnels across live palette switches!)
         sub = game.sub_dirt
         for sy in range(SUB_H):
             rbase = sy * SUB_W
@@ -122,14 +148,12 @@ class Renderer:
             for sx in range(SUB_W):
                 if sub[rbase + sx] == 0:
                     px = sx * 2
-                    tfb.fill_rect(px, py, 2, 2, BLACK)
-                    # Rounded tunnel shoulder trim
+                    tfb.fill_rect(px, py, 2, 2, 0)
                     if px > 0 and py > 0 and px < SCREEN_W - 2 and py < DIRT_H - 2:
-                        tfb.fill_rect(px - 1, py, 4, 2, BLACK)
-                        tfb.fill_rect(px, py - 1, 2, 4, BLACK)
+                        tfb.fill_rect(px - 1, py, 4, 2, 0)
+                        tfb.fill_rect(px, py - 1, 2, 4, 0)
 
     def _apply_carve_punch(self, cx, cy):
-        """Punch a smooth 9x9 rounded octagonal tunnel section into _terrain_fb."""
         tfb = self._terrain_fb
         if tfb is None:
             return
@@ -142,28 +166,30 @@ class Renderer:
         y1 = max(0, ty - 4)
         y2 = min(DIRT_H, ty + 5)
         if x2 > x1 and y2 > y1:
-            tfb.fill_rect(x1, y1, x2 - x1, y2 - y1, BLACK)
+            tfb.fill_rect(x1, y1, x2 - x1, y2 - y1, 0)
 
         xa1 = max(0, cx - 4)
         xa2 = min(SCREEN_W, cx + 5)
         ya1 = max(0, ty - 3)
         ya2 = min(DIRT_H, ty + 4)
         if xa2 > xa1 and ya2 > ya1:
-            tfb.fill_rect(xa1, ya1, xa2 - xa1, ya2 - ya1, BLACK)
+            tfb.fill_rect(xa1, ya1, xa2 - xa1, ya2 - ya1, 0)
 
     def _draw_terrain(self, fb, game, scheme, sx, sy):
         pal_key = (game.round_num, game.palette_mode)
-        if game.terrain_DirtyFull or pal_key != self._last_palette_key:
-            self._rebuild_terrain_fb(game, scheme)
+        if pal_key != self._last_palette_key:
+            self._sync_terrain_palette(scheme)
+            self._last_palette_key = pal_key
+
+        if game.terrain_DirtyFull:
+            self._rebuild_terrain_fb(game)
             game.terrain_DirtyFull = False
             game.carve_events = []
-            self._last_palette_key = pal_key
         elif game.carve_events:
             for cx, cy in game.carve_events:
                 self._apply_carve_punch(cx, cy)
             game.carve_events = []
 
-        # Sky background + sunlit surface grass line (broken where vertical shafts open!)
         fb.fill_rect(0, SKY_Y, SCREEN_W, SKY_H, scheme["sky"])
         grass_col = scheme["grass"]
         sub = game.sub_dirt
@@ -172,9 +198,8 @@ class Renderer:
                 fb.hline(sx_tile * 2, DIRT_Y - 1, 2, grass_col)
 
         if self._terrain_fb is not None and hasattr(fb, "blit"):
-            fb.blit(self._terrain_fb, sx, DIRT_Y + sy)
+            fb.blit(self._terrain_fb, sx, DIRT_Y + sy, -1, self._terrain_pal_fb)
         else:
-            # Pure-Python mock fallback
             layers = scheme["layers"]
             for i in range(4):
                 fb.fill_rect(0, DIRT_Y + i * STRATA_H, SCREEN_W, STRATA_H, layers[i])
@@ -185,27 +210,19 @@ class Renderer:
                     if not sub[rbase + col_s]:
                         fb.fill_rect(col_s * 2, py, 2, 2, BLACK)
 
-    # ------------------------------------------------------------------
-    # HUD, Flowers, Harpoon, Entities & Effects
-    # ------------------------------------------------------------------
     def _draw_hud_and_sky_decor(self, fb, game):
-        # Top 7px black arcade score bar
         fb.fill_rect(0, 0, SCREEN_W, HUD_H, BLACK)
         draw_mini_text(fb, "1UP", 2, 1, RED)
-        s_str = "%06d" % min(999999, game.score)
-        draw_mini_text(fb, s_str, 17, 1, WHITE)
+        draw_mini_text(fb, "%06d" % min(999999, game.score), 17, 1, WHITE)
 
         draw_mini_text(fb, "HI", 74, 1, RED)
-        hi_str = "%06d" % min(999999, game.high_score)
-        draw_mini_text(fb, hi_str, 85, 1, GOLD)
+        draw_mini_text(fb, "%06d" % min(999999, game.high_score), 85, 1, GOLD)
 
-        # Extra life helmet icons on left side of sky (show remaining extra lives)
         if not game.demo_mode:
             extra_icons = max(0, min(5, game.lives - 1))
             for i in range(extra_icons):
                 self.sprites.life_icon.draw(fb, 2 + i * 7, SKY_Y + 2)
 
-        # Authentic Namco Round Flowers on right side of sky (Big=10, Small=1)
         r = max(1, game.round_num)
         big_cnt = min(5, r // 10)
         small_cnt = r % 10
@@ -243,14 +260,11 @@ class Renderer:
         dy = ty - oy
         steps = max(1, max(abs(dx), abs(dy)))
 
-        # Striped red/white air hose
         for i in range(2, steps + 1):
             px = ox + int((dx * i) / steps)
             py = oy + int((dy * i) / steps)
-            col = RED if ((i >> 1) & 1) == 0 else WHITE
-            fb.pixel(px, py, col)
+            fb.pixel(px, py, RED if ((i >> 1) & 1) == 0 else WHITE)
 
-        # Barbed yellow harpoon head
         fb.pixel(tx, ty, YELLOW)
         if abs(dx) >= abs(dy):
             sgn = 1 if dx >= 0 else -1
@@ -333,7 +347,6 @@ class Renderer:
                     continue
 
                 if e.state == "firing":
-                    # Draw flame segments first, then Fygar
                     reach = e.fire_reach_px
                     segs = self.sprites.fire_r if e.facing_lr == DIR_RIGHT else self.sprites.fire_l
                     sgn = 1 if e.facing_lr == DIR_RIGHT else -1
@@ -379,8 +392,7 @@ class Renderer:
             pframe = 1 if dd.pump_anim_t > 0.0 else 0
             spr = self.sprites.dd_pump[dd.dir][pframe]
         elif dd.is_digging:
-            frame = int(dd.anim_t) & 1
-            spr = self.sprites.dd_dig[dd.dir][frame]
+            spr = self.sprites.dd_dig[dd.dir][int(dd.anim_t) & 1]
         else:
             frame = (int(dd.anim_t) & 1) if dd.is_moving else 0
             spr = self.sprites.dd_walk[dd.dir][frame]
@@ -405,46 +417,42 @@ class Renderer:
             return
 
         if game.phase == "ready":
-            engine_draw.rect(BLACK, 24, 50, 80, 26, False, 0.85)
+            self._draw_panel_bg(fb, 24, 50, 80, 26, 0.85)
             fb.rect(24, 50, 80, 26, GOLD)
-            self._draw_centered_text("PLAYER 1", 54, CYAN, 1.0, 1.0)
-            self._draw_centered_text("ROUND " + str(game.round_num), 65, YELLOW, 1.0, 1.0)
+            self._draw_centered_text(fb, "PLAYER 1", 54, CYAN, 1.0, 1.0)
+            self._draw_centered_text(fb, "ROUND " + str(game.round_num), 65, YELLOW, 1.0, 1.0)
         elif game.phase == "round_clear":
-            engine_draw.rect(BLACK, 16, 52, 96, 22, False, 0.85)
+            self._draw_panel_bg(fb, 16, 52, 96, 22, 0.85)
             fb.rect(16, 52, 96, 22, GREEN)
-            self._draw_centered_text("ROUND CLEAR!", 60, GOLD, 1.0, 1.0)
+            self._draw_centered_text(fb, "ROUND CLEAR!", 60, GOLD, 1.0, 1.0)
         elif game.hurry_banner_t > 0.0 and (int(game.hurry_banner_t * 10.0) & 1):
-            engine_draw.rect(BLACK, 28, 22, 72, 13, False, 0.82)
+            self._draw_panel_bg(fb, 28, 22, 72, 13, 0.82)
             fb.rect(28, 22, 72, 13, RED)
-            self._draw_centered_text("HURRY UP!", 25, YELLOW, 1.0, 1.0)
+            self._draw_centered_text(fb, "HURRY UP!", 25, YELLOW, 1.0, 1.0)
 
-    # ------------------------------------------------------------------
-    # Title Marquee, Options, Pause & Game Over Overlays
-    # ------------------------------------------------------------------
     def _draw_logo(self, fb, top_y):
-        # Scale 32x5 pixel logo 3x wide x 2x tall -> 96x10 centered!
         rows = LOGO_BITMAP
         w_cells = len(rows[0])
         sx_scale = 3
         sy_scale = 2
-        total_w = w_cells * sx_scale
-        x0 = (SCREEN_W - total_w) // 2
+        x0 = (SCREEN_W - w_cells * sx_scale) // 2
 
-        # Crisp drop shadow + orange/blue/white classic Dig Dug logo colors
-        for ry, row in enumerate(rows):
+        for ry in range(len(rows)):
+            row = rows[ry]
             py = top_y + ry * sy_scale
-            for rx, ch in enumerate(row):
+            for rx in range(w_cells):
+                ch = row[rx]
                 if ch == ".":
                     continue
                 px = x0 + rx * sx_scale
                 fb.fill_rect(px + 1, py + 1, sx_scale, sy_scale, RED)
                 col = WHITE if ry < 2 else CYAN
-                if ch in ("D", "G") and ry >= 3:
+                if (ch == "D" or ch == "G") and ry >= 3:
                     col = GOLD
                 fb.fill_rect(px, py, sx_scale, sy_scale, col)
 
     def _draw_title_overlay(self, fb, game):
-        engine_draw.rect(BLACK, 6, 12, 116, 108, False, 0.76)
+        self._draw_panel_bg(fb, 6, 12, 116, 108, 0.76)
         fb.rect(6, 12, 116, 108, GOLD)
         fb.rect(8, 14, 112, 104, RED)
 
@@ -465,12 +473,11 @@ class Renderer:
             if sel:
                 fb.fill_rect(14, ry - 1, 100, 11, BLUE)
                 fb.rect(14, ry - 1, 100, 11, YELLOW)
-                self._draw_text(">", 17, ry + 1, YELLOW, 0.0, 1.0)
-                self._draw_text(label, 25, ry + 1, WHITE, 1.0, 1.0)
+                self._draw_text(fb, ">", 17, ry + 1, YELLOW, 0.0, 1.0)
+                self._draw_text(fb, label, 25, ry + 1, WHITE, 1.0, 1.0)
             else:
-                self._draw_text(label, 25, ry + 1, GREY, 1.0, 1.0)
+                self._draw_text(fb, label, 25, ry + 1, GREY, 1.0, 1.0)
 
-        # Footer pill: palette switcher + best round
         fb.fill_rect(12, 104, 104, 11, BLACK)
         fb.rect(12, 104, 104, 11, ORANGE)
         pal_name = PALETTE_MODE_NAMES[game.palette_mode]
@@ -479,9 +486,9 @@ class Renderer:
         draw_mini_text(fb, footer, (SCREEN_W - tw) // 2, 107, GOLD)
 
     def _draw_options_overlay(self, fb, game):
-        engine_draw.rect(BLACK, 5, 10, 118, 110, False, 0.86)
+        self._draw_panel_bg(fb, 5, 10, 118, 110, 0.86)
         fb.rect(5, 10, 118, 110, GOLD)
-        self._draw_centered_text("OPTIONS", 15, YELLOW, 1.0, 1.0)
+        self._draw_centered_text(fb, "OPTIONS", 15, YELLOW, 1.0, 1.0)
         fb.hline(13, 24, 102, RED)
 
         snd = "ON" if game.ah.sound_on else "OFF"
@@ -503,19 +510,19 @@ class Renderer:
             if sel:
                 fb.fill_rect(10, ry - 1, 108, 11, BLUE)
                 fb.rect(10, ry - 1, 108, 11, YELLOW)
-            self._draw_text(k, 14, ry + 1, WHITE if sel else GREY, 1.0, 1.0)
+            self._draw_text(fb, k, 14, ry + 1, WHITE if sel else GREY, 1.0, 1.0)
             if v:
                 vw = self._text_w(v, 1.0)
-                self._draw_text(v, 114 - vw, ry + 1, GOLD if sel else CYAN, 1.0, 1.0)
+                self._draw_text(fb, v, 114 - vw, ry + 1, GOLD if sel else CYAN, 1.0, 1.0)
 
         hi_line = "HI SCORE: " + str(game.high_score)
         tw = mini_text_width(hi_line)
         draw_mini_text(fb, hi_line, (SCREEN_W - tw) // 2, 110, GOLD)
 
     def _draw_pause_overlay(self, fb, game):
-        engine_draw.rect(BLACK, 12, 18, 104, 94, False, 0.85)
+        self._draw_panel_bg(fb, 12, 18, 104, 94, 0.85)
         fb.rect(12, 18, 104, 94, GOLD)
-        self._draw_centered_text("PAUSED", 23, YELLOW, 1.0, 1.0)
+        self._draw_centered_text(fb, "PAUSED", 23, YELLOW, 1.0, 1.0)
         fb.hline(20, 32, 88, RED)
 
         snd = "ON" if game.ah.sound_on else "OFF"
@@ -536,34 +543,35 @@ class Renderer:
             if sel:
                 fb.fill_rect(17, ry - 1, 94, 10, BLUE)
                 fb.rect(17, ry - 1, 94, 10, YELLOW)
-                self._draw_text(">", 19, ry + 1, YELLOW, 0.0, 1.0)
-                self._draw_text(label, 26, ry + 1, WHITE, 1.0, 1.0)
+                self._draw_text(fb, ">", 19, ry + 1, YELLOW, 0.0, 1.0)
+                self._draw_text(fb, label, 26, ry + 1, WHITE, 1.0, 1.0)
             else:
-                self._draw_text(label, 26, ry + 1, GREY, 1.0, 1.0)
+                self._draw_text(fb, label, 26, ry + 1, GREY, 1.0, 1.0)
 
     def _draw_gameover_overlay(self, fb, game):
-        engine_draw.rect(BLACK, 10, 24, 108, 82, False, 0.86)
+        self._draw_panel_bg(fb, 10, 24, 108, 82, 0.86)
         fb.rect(10, 24, 108, 82, RED)
         fb.rect(12, 26, 104, 78, GOLD)
 
-        self._draw_centered_text("GAME OVER", 32, RED, 1.0, 1.0)
-        self._draw_centered_text("SCORE " + str(game.score), 46, WHITE, 1.0, 1.0)
-        self._draw_centered_text("ROUND " + str(game.round_num), 58, CYAN, 1.0, 1.0)
+        self._draw_centered_text(fb, "GAME OVER", 32, RED, 1.0, 1.0)
+        self._draw_centered_text(fb, "SCORE " + str(game.score), 46, WHITE, 1.0, 1.0)
+        self._draw_centered_text(fb, "ROUND " + str(game.round_num), 58, CYAN, 1.0, 1.0)
 
         if game.score >= game.high_score and game.score > 0:
-            self._draw_centered_text("NEW HI SCORE!", 70, GOLD, 1.0, 1.0)
+            self._draw_centered_text(fb, "NEW HI SCORE!", 70, GOLD, 1.0, 1.0)
         else:
-            self._draw_centered_text("HI " + str(game.high_score), 70, GOLD, 1.0, 1.0)
+            self._draw_centered_text(fb, "HI " + str(game.high_score), 70, GOLD, 1.0, 1.0)
 
         fb.hline(20, 81, 88, RED)
-        self._draw_centered_text("A: PLAY AGAIN", 85, YELLOW, 1.0, 1.0)
-        self._draw_centered_text("B: TITLE MENU", 95, GREY, 1.0, 1.0)
+        self._draw_centered_text(fb, "A: PLAY AGAIN", 85, YELLOW, 1.0, 1.0)
+        self._draw_centered_text(fb, "B: TITLE MENU", 95, GREY, 1.0, 1.0)
 
-    # ------------------------------------------------------------------
-    # Top-Level Frame Render
-    # ------------------------------------------------------------------
     def render(self, game):
-        fb = engine_draw.back_fb()
+        if _GET_BACK_FB is None:
+            raise RuntimeError("Dig-Dug requires Thumby Color firmware with engine_draw.back_fb()")
+        fb = _GET_BACK_FB()
+        if fb is None:
+            raise RuntimeError("engine_draw.back_fb() returned None")
         scheme = get_strata_scheme(game.round_num, game.palette_mode)
 
         sx = 0
