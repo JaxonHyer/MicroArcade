@@ -17,13 +17,13 @@ folder you copy onto the Thumby Color's `/Games/` filesystem.
 
 ```
 ThumbPong/          game sources (ThumbPong/), tests (tests/), asset generator (tools/)
-Micro-Moto/         game sources (game/), tests (tests/)
+Micro-Moto/         game sources (Micro-Moto/), tests (tests/)
 SpriteBound/        game sources (game/), tests (tests/)
 Dig-Dug/            game sources (game/), official headless emulator (emulator/), tests (tests/), asset generator (tools/)
 tools/              shared headless Thumby Color emulator + icon generator
 ```
 
-Each game's runtime folder (`ThumbPong/`, `Micro-Moto/game/`, `SpriteBound/game/`, `Dig-Dug/game/`)
+Each game's runtime folder (`ThumbPong/`, `Micro-Moto/Micro-Moto/`, `SpriteBound/game/`, `Dig-Dug/game/`)
 is what you copy to `/Games/<GameName>/` on the device.
 
 ## Running the tests
@@ -49,7 +49,7 @@ done
 
 ```bash
 python3 tools/generate_thumby_icon.py SpriteBound/game/icon.bmp
-python3 tools/generate_thumby_icon.py Micro-Moto/game/icon.bmp
+python3 tools/generate_thumby_icon.py Micro-Moto/Micro-Moto/icon.bmp
 # ThumbPong also ships an asset generator for its icon + SFX:
 python3 ThumbPong/tools/generate_assets.py
 ```
