@@ -302,7 +302,7 @@ globalThis.main_call = () => {};
 globalThis.get_pressed_buttons = () => pressedMask;
 globalThis.update_display = (ptr) => {
   if (mp && mp._module) {
-    drawRgb565(mp._module.HEAPU8.buffer, ptr);
+    drawRgb565(mp._module.HEAPU8, ptr);
   }
 };
 
