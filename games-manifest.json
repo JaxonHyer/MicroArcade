@@ -180,5 +180,37 @@
       "sprites.py",
       "storage.py"
     ]
+  },
+  "Umby&Glow": {
+    "dir": "MicroArcade/Umby&Glow",
+    "files": [
+      "audio.py",
+      "comms.py",
+      "display.py",
+      "game.py",
+      "icon.bmp",
+      "main.py",
+      "manifest.ini",
+      "monsters.py",
+      "mons2.py",
+      "mons3.py",
+      "mons4.py",
+      "mons5.py",
+      "mons6.py",
+      "mons7.py",
+      "player.py",
+      "script.py",
+      "script.txt",
+      "tape.py",
+      "umby_compat.py",
+      "utils.py",
+      "world1.py",
+      "world2.py",
+      "world3.py",
+      "world4.py",
+      "world5.py",
+      "world6.py",
+      "world7.py"
+    ]
   }
 }
