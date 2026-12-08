@@ -6,7 +6,8 @@ import types
 import unittest
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ROOT = os.path.join(PROJECT_ROOT, "ThumbPong")
+REPO_ROOT = os.path.dirname(PROJECT_ROOT)
+ROOT = os.path.join(REPO_ROOT, "MicroArcade", "ThumbPong")
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 

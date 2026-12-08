@@ -11,8 +11,8 @@ from collections import deque
 
 TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
 PACMAN_ROOT = os.path.dirname(TESTS_DIR)
-GAME_DIR = os.path.join(PACMAN_ROOT, "Pacman")
 REPO_ROOT = os.path.dirname(PACMAN_ROOT)
+GAME_DIR = os.path.join(REPO_ROOT, "MicroArcade", "Pacman")
 TOOLS_DIR = os.path.join(REPO_ROOT, "tools")
 
 for p in (TOOLS_DIR, GAME_DIR):

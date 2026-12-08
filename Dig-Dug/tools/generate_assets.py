@@ -347,7 +347,8 @@ def generate_sfx(sfx_dir):
 
 
 if __name__ == "__main__":
-    game_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "game")
+    repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    game_dir = os.path.join(repo_root, "MicroArcade", "Dig-Dug")
     generate_icon(os.path.join(game_dir, "icon.bmp"))
     generate_sfx(os.path.join(game_dir, "sfx"))
-    print("Generated Dig-Dug/game/icon.bmp and Dig-Dug/game/sfx/*.wav successfully.")
+    print("Generated MicroArcade/Dig-Dug/icon.bmp and MicroArcade/Dig-Dug/sfx/*.wav successfully.")

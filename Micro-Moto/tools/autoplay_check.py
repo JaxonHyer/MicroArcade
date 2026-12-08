@@ -3,8 +3,8 @@ import math
 import os
 import sys
 
-GAME = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                    "Micro-Moto")
+GAME = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                    "MicroArcade", "Micro-Moto")
 sys.path.insert(0, GAME)
 
 from moto_engine import MotoGame

@@ -31,7 +31,7 @@ A **Thumby Color**-only, 128×128 RGB565 arcade motorcycle game inspired by
 
 ## Install
 
-Copy `Micro-Moto/Micro-Moto/` to `/Games/Micro-Moto/` on the Thumby Color. The
+Copy `MicroArcade/Micro-Moto/` to `/Games/Micro-Moto/` on the Thumby Color. The
 folder must contain:
 
 - `main.py`
@@ -48,7 +48,7 @@ folder must contain:
 
 ```bash
 python3 -m unittest discover -s Micro-Moto/tests -v
-python3 -m compileall -q Micro-Moto/Micro-Moto tools
+python3 -m compileall -q MicroArcade/Micro-Moto tools
 ```
 
 The suite drives the game through the shared headless Thumby Color emulator
@@ -60,4 +60,4 @@ The suite drives the game through the shared headless Thumby Color emulator
 python3 Micro-Moto/tools/generate_assets.py
 ```
 
-Regenerates `Micro-Moto/Micro-Moto/icon.bmp` and all `sfx/*.wav` files.
+Regenerates `MicroArcade/Micro-Moto/icon.bmp` and all `sfx/*.wav` files.

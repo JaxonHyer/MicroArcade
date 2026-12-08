@@ -17,15 +17,16 @@ folder you copy onto the Thumby Color's `/Games/` filesystem.
 ## Repository layout
 
 ```
-ThumbPong/          game sources (ThumbPong/), tests (tests/), asset generator (tools/)
-Micro-Moto/         game sources (Micro-Moto/), tests (tests/)
-SpriteBound/        game sources (SpriteBound/), pre-generated BMP/WAV assets, tests (tests/), asset builder (tools/)
-Dig-Dug/            game sources (game/), official headless emulator (emulator/), tests (tests/), asset generator (tools/)
-Pacman/             game sources (Pacman/), pre-generated WAV SFX + icon, tests (tests/), asset generator (tools/)
+MicroArcade/        runtime game sources — one folder per game (MicroArcade/<Game>/)
+ThumbPong/          ThumbPong tests (tests/), asset generator (tools/), README.md
+Micro-Moto/         Micro-Moto tests (tests/), asset generator (tools/), README.md
+SpriteBound/        SpriteBound tests (tests/), asset builder (tools/), README.md
+Dig-Dug/            Dig-Dug tests (tests/), asset generator (tools/), official headless emulator (emulator/), README.md
+Pacman/             Pacman tests (tests/), asset generator (tools/), README.md
 tools/              shared headless Thumby Color emulator + icon generator
 ```
 
-Each game's runtime folder (`ThumbPong/`, `Micro-Moto/Micro-Moto/`, `SpriteBound/SpriteBound/`, `Dig-Dug/game/`, `Pacman/Pacman/`)
+Each game's runtime folder (`MicroArcade/ThumbPong/`, `MicroArcade/Micro-Moto/`, `MicroArcade/SpriteBound/`, `MicroArcade/Dig-Dug/`, `MicroArcade/Pacman/`)
 is what you copy to `/Games/<GameName>/` on the device.
 
 ## Web Emulator
@@ -70,7 +71,7 @@ done
 ## Building launcher icons
 
 ```bash
-python3 tools/generate_thumby_icon.py Micro-Moto/Micro-Moto/icon.bmp
+python3 tools/generate_thumby_icon.py MicroArcade/Micro-Moto/icon.bmp
 # SpriteBound, ThumbPong, Dig-Dug and PAC-MAN also ship asset builders for icons, art and SFX:
 python3 SpriteBound/tools/generate_assets.py
 python3 ThumbPong/tools/generate_assets.py

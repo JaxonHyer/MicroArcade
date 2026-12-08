@@ -1,6 +1,6 @@
 {
   "ThumbPong": {
-    "dir": "ThumbPong/ThumbPong",
+    "dir": "MicroArcade/ThumbPong",
     "files": [
       "audio_haptics.py",
       "icon.bmp",
@@ -22,7 +22,7 @@
     ]
   },
   "Micro-Moto": {
-    "dir": "Micro-Moto/Micro-Moto",
+    "dir": "MicroArcade/Micro-Moto",
     "files": [
       "audio_haptics.py",
       "icon.bmp",
@@ -43,7 +43,7 @@
     ]
   },
   "SpriteBound": {
-    "dir": "SpriteBound/SpriteBound",
+    "dir": "MicroArcade/SpriteBound",
     "files": [
       "assets/bat_1.bmp",
       "assets/bat_2.bmp",
@@ -108,7 +108,7 @@
     ]
   },
   "Dig-Dug": {
-    "dir": "Dig-Dug/game",
+    "dir": "MicroArcade/Dig-Dug",
     "files": [
       "audio_haptics.py",
       "constants.py",
@@ -148,7 +148,7 @@
     ]
   },
   "Pacman": {
-    "dir": "Pacman/Pacman",
+    "dir": "MicroArcade/Pacman",
     "files": [
       "audio_haptics.py",
       "constants.py",

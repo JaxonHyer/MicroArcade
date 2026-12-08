@@ -12,7 +12,7 @@ import struct
 import wave
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-GAME_DIR = os.path.join(os.path.dirname(HERE), "Pacman")
+GAME_DIR = os.path.join(os.path.dirname(os.path.dirname(HERE)), "MicroArcade", "Pacman")
 ICON_PATH = os.path.join(GAME_DIR, "icon.bmp")
 SFX_DIR = os.path.join(GAME_DIR, "sfx")
 

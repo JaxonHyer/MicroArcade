@@ -41,7 +41,7 @@ bitmaps + an 11-piece WAV SFX set) built by `tools/generate_assets.py`.
 
 ## Install
 
-Copy the contents of `SpriteBound/` to `/Games/SpriteBound/` on the Thumby
+Copy the contents of `MicroArcade/SpriteBound/` to `/Games/SpriteBound/` on the Thumby
 Color filesystem:
 
 - `main.py`, `game_core.py`, `renderer.py`, `gfx.py`, `audio.py`, `save.py`,

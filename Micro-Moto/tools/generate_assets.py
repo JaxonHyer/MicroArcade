@@ -197,8 +197,8 @@ def generate_sfx(sfx_dir):
 
 
 if __name__ == "__main__":
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    game = os.path.join(root, "Micro-Moto")
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    game = os.path.join(root, "MicroArcade", "Micro-Moto")
     generate_icon(os.path.join(game, "icon.bmp"))
     generate_sfx(os.path.join(game, "sfx"))
     print("Generated icon.bmp and sfx/*.wav in", game)

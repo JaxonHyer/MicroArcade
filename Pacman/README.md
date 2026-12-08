@@ -49,7 +49,7 @@ All game logic is written from scratch, parameterized directly from Jamey Pittma
 
 ## Installation on Thumby Color
 
-Copy the entire **`Pacman/Pacman/`** folder to **`/Games/Pacman/`** on your Thumby Color via the official Thumby Color Code Editor (`https://color.thumby.us/code/`) or Thonny:
+Copy the entire **`MicroArcade/Pacman/`** folder to **`/Games/Pacman/`** on your Thumby Color via the official Thumby Color Code Editor (`https://color.thumby.us/code/`) or Thonny:
 
 ```
 /Games/Pacman/

@@ -20,8 +20,8 @@ import unittest
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(TESTS)
-GAME = os.path.join(ROOT, "SpriteBound")
 REPO = os.path.dirname(ROOT)
+GAME = os.path.join(REPO, "MicroArcade", "SpriteBound")
 EMULATOR_DIR = os.path.join(REPO, "Dig-Dug", "emulator")
 if EMULATOR_DIR not in sys.path:
     sys.path.insert(0, EMULATOR_DIR)

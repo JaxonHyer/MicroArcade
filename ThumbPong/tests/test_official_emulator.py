@@ -5,6 +5,8 @@ import sys
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO_ROOT = os.path.dirname(ROOT)
+GAME_DIR = os.path.join(REPO_ROOT, "MicroArcade", "ThumbPong")
 EMULATOR = os.path.abspath(os.path.join(ROOT, "..", "Dig-Dug", "emulator"))
 sys.path.insert(0, EMULATOR)
 from emulator_client import run_emulator
@@ -88,7 +90,7 @@ for _ in range(30):
 print('COLLISIONS_VERIFIED')
 """
         report = run_emulator(
-            game_dir=os.path.join(ROOT, "ThumbPong"), game_name="ThumbPong",
+            game_dir=GAME_DIR, game_name="ThumbPong",
             max_frames=200, python_script=script,
         )
         self.assertTrue(report["ok"], report)
@@ -96,7 +98,7 @@ print('COLLISIONS_VERIFIED')
 
     def test_title_demo_survives_paddle_hits(self):
         report = run_emulator(
-            game_dir=os.path.join(ROOT, "ThumbPong"), game_name="ThumbPong",
+            game_dir=GAME_DIR, game_name="ThumbPong",
             max_frames=300,
         )
         self.assertTrue(report["ok"], report)

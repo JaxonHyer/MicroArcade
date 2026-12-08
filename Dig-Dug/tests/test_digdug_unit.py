@@ -8,8 +8,8 @@ import unittest
 import wave
 
 DIGDUG_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-GAME_DIR = os.path.join(DIGDUG_ROOT, "game")
 REPO_ROOT = os.path.dirname(DIGDUG_ROOT)
+GAME_DIR = os.path.join(REPO_ROOT, "MicroArcade", "Dig-Dug")
 
 for p in (GAME_DIR, REPO_ROOT):
     if p not in sys.path:
