@@ -12,7 +12,7 @@ Run from the repository root:
     python3 SpriteBound/tools/generate_assets.py [output_game_dir]
 
 Output is fully deterministic: the same bytes every run, so the BMPs checked
-into `SpriteBound/SpriteBound/` are exactly what this tool produces.
+into `MicroArcade/SpriteBound/` are exactly what this tool produces.
 """
 import math
 import os
@@ -1006,7 +1006,8 @@ def build_all(game_dir):
 
 def main():
     default_dir = os.path.join(
-        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "SpriteBound")
+        os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+        "MicroArcade", "SpriteBound")
     game_dir = sys.argv[1] if len(sys.argv) > 1 else default_dir
     n = build_all(game_dir)
     print("Generated %d BMP assets + %d SFX + icon.bmp in %s" % (n, len(synth_sfx()), game_dir))

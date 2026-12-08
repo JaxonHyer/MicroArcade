@@ -6,7 +6,7 @@ import subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RUNNER_MJS = os.path.join(HERE, "headless_thumby_color.mjs")
-DEFAULT_GAME_DIR = os.path.join(os.path.dirname(HERE), "game")
+DEFAULT_GAME_DIR = os.path.join(os.path.dirname(os.path.dirname(HERE)), "MicroArcade", "Dig-Dug")
 
 
 def run_emulator(

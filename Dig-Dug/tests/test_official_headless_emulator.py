@@ -1,6 +1,6 @@
 """Integration tests using the Headless Official Thumby Color IDE Emulator.
 
-Executes unmodified /Dig-Dug/game/main.py and live gameplay scenarios inside the
+Executes unmodified MicroArcade/Dig-Dug/main.py and live gameplay scenarios inside the
 compiled WebAssembly MicroPython + C Tiny Game Engine runtime from TinyCircuits'
 official Thumby Color IDE (TinyCircuits-MicroPython-Editor + TinyCircuits-Tiny-Game-Engine).
 """

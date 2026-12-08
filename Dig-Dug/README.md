@@ -26,7 +26,7 @@ A faithful full-color remake of the 1982 Namco arcade classic **Dig Dug**, built
 
 ## Directory Layout
 
-- `Dig-Dug/game/` — Complete Thumby Color game package (copy directly to `/Games/Dig-Dug/` on device):
+- `MicroArcade/Dig-Dug/` — Complete Thumby Color game package (copy directly to `/Games/Dig-Dug/` on device):
   - `manifest.ini`, `icon.bmp` (`38×38` RGB565), `main.py`, `constants.py`, `sprites.py`, `levels.py`, `entities.py`, `digdug_engine.py`, `renderer.py`, `audio_haptics.py`, `storage.py`, and `sfx/*.wav`
 - `Dig-Dug/emulator/` — **Headless Official Thumby Color IDE Emulator** (`headless_thumby_color.mjs`, `emulator_client.py`, `setup_emulator.py`, and `vendor/` containing the official WebAssembly MicroPython + C Tiny Game Engine simulator from [`TinyCircuits/TinyCircuits-MicroPython-Editor`](https://github.com/TinyCircuits/TinyCircuits-MicroPython-Editor) and [`TinyCircuits/TinyCircuits-Tiny-Game-Engine`](https://github.com/TinyCircuits/TinyCircuits-Tiny-Game-Engine))
 - `Dig-Dug/tools/generate_assets.py` — Generates `game/icon.bmp` and `game/sfx/*.wav`

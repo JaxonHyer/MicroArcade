@@ -13,6 +13,7 @@ import unittest
 
 MICROMOTO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO_ROOT = os.path.dirname(MICROMOTO_ROOT)
+GAME_DIR = os.path.join(REPO_ROOT, "MicroArcade", "Micro-Moto")
 EMULATOR_DIR = os.path.join(REPO_ROOT, "Dig-Dug", "emulator")
 if EMULATOR_DIR not in sys.path:
     sys.path.insert(0, EMULATOR_DIR)
@@ -63,7 +64,7 @@ class TestOfficialHeadlessThumbyColorEmulator(unittest.TestCase):
                 screenshot_dir=shot_dir,
                 uncap_fps=True,
                 png_scale=2,
-                game_dir=os.path.join(MICROMOTO_ROOT, "Micro-Moto"),
+                game_dir=GAME_DIR,
                 game_name="Micro-Moto",
             )
 
@@ -103,7 +104,7 @@ class TestOfficialHeadlessThumbyColorEmulator(unittest.TestCase):
                 ],
                 capture_frames=[35, 65],
                 uncap_fps=True,
-                game_dir=os.path.join(MICROMOTO_ROOT, "Micro-Moto"),
+                game_dir=GAME_DIR,
                 game_name="Micro-Moto",
             )
             self.assertTrue(report2["ok"], f"Second run failed: {report2}")
@@ -229,7 +230,7 @@ print("WASM_MICRO_MOTO_VERIFIED=1")
             max_frames=500,
             python_script=script,
             uncap_fps=True,
-            game_dir=os.path.join(MICROMOTO_ROOT, "Micro-Moto"),
+            game_dir=GAME_DIR,
             game_name="Micro-Moto",
         )
         self.assertTrue(report["ok"], f"WASM race script failed: {report}")

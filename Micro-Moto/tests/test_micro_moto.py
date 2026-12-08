@@ -6,8 +6,8 @@ import sys
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-GAME = os.path.join(ROOT, "Micro-Moto")
 REPO = os.path.dirname(ROOT)
+GAME = os.path.join(REPO, "MicroArcade", "Micro-Moto")
 for path in (GAME, REPO):
     if path not in sys.path:
         sys.path.insert(0, path)
@@ -40,7 +40,7 @@ class TestMicroMoto(unittest.TestCase):
             "<IiiHHH", data, 14)
         self.assertEqual((bi_size, width, height, planes, bpp, comp),
                          (52, 38, 38, 1, 16, 3))
-        # Game runtime lives in the nested Micro-Moto/Micro-Moto folder.
+        # Game runtime lives in the MicroArcade/Micro-Moto folder.
         for fname in ("main.py", "moto_engine.py", "levels.py", "renderer.py",
                       "storage.py", "audio_haptics.py"):
             self.assertTrue(os.path.isfile(os.path.join(GAME, fname)), fname)

@@ -1,6 +1,6 @@
 """Integration tests running PAC-MAN inside the Official Thumby Color IDE Emulator.
 
-Executes unmodified /Pacman/Pacman/main.py inside the compiled WebAssembly
+Executes unmodified MicroArcade/Pacman/main.py inside the compiled WebAssembly
 MicroPython + C Tiny Game Engine runtime (vendored in Dig-Dug/emulator/vendor/),
 verifying live SDK contracts, asset decoding, full button-driven lifecycle,
 save persistence, RP2350 heap budget, and 60 FPS realtime execution.
@@ -14,8 +14,8 @@ import unittest
 
 TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
 PACMAN_ROOT = os.path.dirname(TESTS_DIR)
-GAME_DIR = os.path.join(PACMAN_ROOT, "Pacman")
 REPO_ROOT = os.path.dirname(PACMAN_ROOT)
+GAME_DIR = os.path.join(REPO_ROOT, "MicroArcade", "Pacman")
 EMULATOR_DIR = os.path.join(REPO_ROOT, "Dig-Dug", "emulator")
 
 if EMULATOR_DIR not in sys.path:

@@ -234,7 +234,7 @@ export async function runHeadlessSession(config) {
     );
   }
 
-  const gameDir = path.resolve(config.gameDir || path.join(__dirname, "..", "game"));
+  const gameDir = path.resolve(config.gameDir || path.join(__dirname, "..", "..", "MicroArcade", "Dig-Dug"));
   const gameName = config.gameName || "Dig-Dug";
   const simGameDir = `/Games/${gameName}`;
   const runPath = config.runPath || `${simGameDir}/main.py`;
