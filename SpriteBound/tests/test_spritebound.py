@@ -269,6 +269,32 @@ class TestGameplay(SpriteBoundTestCase):
         self.assertEqual(game.score, 0)
         self.assertGreater(game.gems_total, 0)
 
+    def test_runtime_tick_runs_2_25x_faster(self):
+        """The runtime advances game-time 2.25x per tick (scaled tick interval).
+
+        step() defaults to 1.0 so the pure simulation stays frame-accurate for
+        the other tests; the runtime opts into SPEED_SCALE so SpriteBound runs
+        2.25x as fast as real-time.
+        """
+        from game_core import SPEED_SCALE
+        self.assertEqual(SPEED_SCALE, 2.25)
+        game = self._game()
+
+        # Default speed (1x): one tick advances game-time by exactly dt.
+        game.step(1.0 / 60.0, {})
+        self.assertAlmostEqual(game.time, 1.0 / 60.0, places=6)
+
+        # Runtime speed (SPEED_SCALE): one tick advances dt * SPEED_SCALE.
+        game.time = 0.0
+        game.step(1.0 / 60.0, {}, speed=SPEED_SCALE)
+        self.assertAlmostEqual(game.time, (1.0 / 60.0) * SPEED_SCALE, places=6)
+
+        # Over several ticks the scale compounds linearly.
+        for _ in range(9):
+            game.step(1.0 / 60.0, {}, speed=SPEED_SCALE)
+        expected = 10 * (1.0 / 60.0) * SPEED_SCALE
+        self.assertAlmostEqual(game.time, expected, places=6)
+
     def test_stage_select_wraps(self):
         game = self._game()
         for _ in range(3):
