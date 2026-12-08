@@ -1,5 +1,6 @@
 from umby_compat import const, ptr8, ptr32, uint
 from array import array
+import framebuf
 from utils import ihash
 from display import (get_fb, OFF_X, OFF_Y, SKY, BACK_TERR, MID_TERR,
     FORE_TERR, SPRITE_BACK, SPRITE_MID, SPRITE_FORE, HUD)
@@ -59,6 +60,10 @@ class Tape:
         self.players = [] # Player register for interactions
         self.clear_overlay()
         self.clear_stage()
+        # Packed 72x40 RGB565 render buffer (format 1) blitted to the screen
+        # each frame. Little-endian: low byte, then high byte.
+        self._fb_buf = bytearray(72 * 40 * 2)
+        self._fb_fbuf = framebuf.FrameBuffer(self._fb_buf, 72, 40, 1)
 
     def reset(self, p: int):
         self.mons_clear()
@@ -109,16 +114,18 @@ class Tape:
         ## Terrain (tape) and sprites (stage) live in world space and are
         ## shifted vertically by the camera offset; the overlay (HUD) is drawn
         ## at fixed screen rows. Depth-coded colors replace the 1-bit dither.
+        ## Pixels are packed directly into a 72x40 RGB565 byte buffer (little
+        ## endian) and blitted to the 128x128 screen - far faster than calling
+        ## fb.pixel once per pixel.
         fb = get_fb()
         fb.fill(SKY)
+        buf = self._fb_buf
         tape = ptr32(self._tape)
         stg = ptr32(self._stage)
         back_s = int(self.bx[0])
         mid_s = int(self.midx[0])
         fore_s = int(self.x[0])
         y_pos = int(self.x[1])
-        ox = OFF_X
-        oy = OFF_Y
         for x in range(72):
             # Terrain column words (216-wide ring buffer per layer).
             tb = (x + back_s) % 216
@@ -135,7 +142,7 @@ class Tape:
             # Overlay (HUD) column words - fixed screen rows.
             om0 = tape[2160 + x*2]; om1 = tape[2160 + x*2 + 1]
             od0 = tape[2304 + x*2]; od1 = tape[2304 + x*2 + 1]
-            px = ox + x
+            base = x * 2  # byte offset of this column in the packed buffer
             for y in range(40):
                 src = y + y_pos  # world-space row for terrain/sprites
                 if src < 32:
@@ -173,7 +180,10 @@ class Tape:
                     color = BACK_TERR
                 else:
                     color = SKY
-                fb.pixel(px, oy + y, color)
+                idx = (y * 72 + x) * 2
+                buf[idx] = color & 0xFF
+                buf[idx + 1] = (color >> 8) & 0xFF
+        fb.blit(self._fb_fbuf, OFF_X, OFF_Y)
 
     def clear_stage(self):
         stg = ptr32(self._stage)
