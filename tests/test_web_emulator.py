@@ -86,6 +86,16 @@ class WebEmulatorTests(unittest.TestCase):
         # The buggy form that produced a black screen must not be present.
         self.assertNotIn("drawRgb565(mp._module.HEAPU8.buffer, ptr)", self.html)
 
+    def test_drawrgb565_unpacks_little_endian_rgb(self):
+        # RGB565 is stored little-endian: the 16-bit pixel is formed as
+        # low | (high << 8), with R in bits 11-15, G in bits 5-10, B in bits
+        # 0-4. Reading channels from the wrong byte swaps red/blue and garbles
+        # green. The page must combine the two bytes before unpacking.
+        self.assertIn("const px = heap[p] | (heap[p + 1] << 8);", self.html)
+        self.assertIn("const r5 = (px >> 11) & 0x1f;", self.html)
+        self.assertIn("const g6 = (px >> 5) & 0x3f;", self.html)
+        self.assertIn("const b5 = px & 0x1f;", self.html)
+
 
 if __name__ == "__main__":
     unittest.main()
