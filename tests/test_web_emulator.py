@@ -23,6 +23,7 @@ GAMES = {
     "SpriteBound": "MicroArcade/SpriteBound",
     "Dig-Dug": "MicroArcade/Dig-Dug",
     "Pacman": "MicroArcade/Pacman",
+    "Umby&Glow": "MicroArcade/Umby&Glow",
 }
 
 
