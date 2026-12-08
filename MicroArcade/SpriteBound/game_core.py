@@ -21,6 +21,12 @@ FRICTION = 8.0          # exponential vx decay when no input
 COYOTE_TIME = 0.09
 JUMP_BUFFER = 0.12
 
+# SpriteBound runs 2.25x faster than real-time: the tick interval is scaled
+# down so each engine tick advances 2.25x the game-time. Applied at the call
+# site in main.py (step() defaults to 1.0 so the pure simulation stays
+# frame-accurate for tests).
+SPEED_SCALE = 2.25
+
 PIP_W = 12
 PIP_H = 14
 
@@ -251,8 +257,10 @@ class SpriteBoundGame:
     # Main step
     # ------------------------------------------------------------------
 
-    def step(self, dt, inp):
-        dt = min(dt, 1.0 / 30.0)
+    def step(self, dt, inp, speed=1.0):
+        # Cap raw dt against stalls, then apply the speed scale so the
+        # simulation advances `speed`x game-time per tick.
+        dt = min(dt, 1.0 / 30.0) * speed
         self.time += dt
         if self.shake > 0:
             self.shake = max(0.0, self.shake - dt)

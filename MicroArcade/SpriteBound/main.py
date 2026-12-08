@@ -7,7 +7,7 @@ import engine_io
 
 from save import SaveStore
 from audio import Audio
-from game_core import SpriteBoundGame
+from game_core import SpriteBoundGame, SPEED_SCALE
 from renderer import Renderer
 
 
@@ -50,7 +50,7 @@ def _frame():
     dt = engine.dt()
     if dt <= 0 or dt > 0.08:
         dt = 1.0 / 60.0
-    game.step(dt, read_inputs())
+    game.step(dt, read_inputs(), speed=SPEED_SCALE)
     renderer.render(game)
 
 
