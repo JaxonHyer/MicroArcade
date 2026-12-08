@@ -77,6 +77,15 @@ class WebEmulatorTests(unittest.TestCase):
                 # On-device loop must still be present.
                 self.assertIn("def run(", src)
 
+    def test_display_callback_reads_u8_view_not_arraybuffer(self):
+        # drawRgb565 indexes its heap argument numerically. Passing the raw
+        # ArrayBuffer (HEAPU8.buffer) yields undefined per byte in a browser,
+        # rendering a black screen even though the game boots. It must pass the
+        # Uint8Array view (HEAPU8) so pixel reads return real values.
+        self.assertIn("drawRgb565(mp._module.HEAPU8, ptr)", self.html)
+        # The buggy form that produced a black screen must not be present.
+        self.assertNotIn("drawRgb565(mp._module.HEAPU8.buffer, ptr)", self.html)
+
 
 if __name__ == "__main__":
     unittest.main()
