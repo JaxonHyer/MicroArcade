@@ -239,8 +239,19 @@ def _game_step():
         _menu_init()
 
 
+_gc_count = 0
+
+
 def tick_once():
+    global _gc_count
+    _gc_count += 1
     if _state == "menu":
         _menu_step()
     elif _state == "playing":
         _game_step()
+    # The pattern/compositor functions allocate many non-cached int objects
+    # each tick. Explicit periodic collection keeps the WASM heap from
+    # exhausting (the automatic gc.threshold is too coarse for the browser).
+    if _gc_count >= 30:
+        gc.collect()
+        _gc_count = 0

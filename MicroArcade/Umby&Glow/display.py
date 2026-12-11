@@ -15,16 +15,18 @@ SCREEN_H = 128
 OFF_X = (SCREEN_W - WORLD_W) // 2  # 28
 OFF_Y = (SCREEN_H - WORLD_H) // 2  # 44
 
-# RGB565 palette. The original 1-bit composite is remapped to depth-coded
-# terrain colors, bright sprites, and a yellow HUD.
-SKY = 0x0591            # sky
-BACK_TERR = 0x1A4D      # back-layer terrain (darkest)
-MID_TERR = 0x7B29       # mid-layer terrain
-FORE_TERR = 0xE9C5      # fore-layer terrain (lightest)
-SPRITE_BACK = 0x9C7E    # back-stage sprites / shadows
-SPRITE_MID = 0xBFBF     # mid-stage sprites
-SPRITE_FORE = 0xFFFF    # fore-stage sprites (players, monsters)
-HUD = 0xFFE0            # overlay / dialog text
+# RGB565 greyscale palette. Every value expands to an exact R==G==B 8-bit
+# grey (verified: 0x0841->8, 0x1082->16, 0x18C3->24, 0xE73C->231,
+# 0xEF7D->239, 0xF7BE->247, 0xFFFF->255). The original 1-bit composite is
+# remapped to depth-coded grey terrain, brighter grey sprites, and dark text.
+SKY = 0xF7BE            # sky (light grey)
+BACK_TERR = 0x0841      # back-layer terrain (near-black)
+MID_TERR = 0x18C3       # mid-layer terrain (dark grey)
+FORE_TERR = 0xE73C      # fore-layer terrain (light grey)
+SPRITE_BACK = 0x1082    # back-stage sprites / shadows (dark grey)
+SPRITE_MID = 0xEF7D     # mid-stage sprites (light grey)
+SPRITE_FORE = 0xFFFF    # fore-stage sprites (players, monsters - white)
+HUD = 0x0841            # overlay / dialog text (near-black, readable on light)
 
 _fb = None
 
