@@ -99,7 +99,8 @@ class Renderer:
         """
         gt = level.get("_gt")
         if gt is not None:
-            return gt
+            # _gt is stored as a (start, tab) tuple; return just the tab list.
+            return gt[1]
         # Fallback for levels lacking a prebuilt table (defensive; get_level
         # always builds one, but tests/headless may build levels directly).
         if level is self._gt_src and self._gt_tab is not None:
