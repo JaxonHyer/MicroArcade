@@ -24,7 +24,6 @@ await emu.init();
 const A_START_STATE = {
     "Micro-Moto": "level_select",
     "SpriteBound": "playing",
-    "Dig-Dug": "playing",
     "Pacman": "playing",
 };
 
