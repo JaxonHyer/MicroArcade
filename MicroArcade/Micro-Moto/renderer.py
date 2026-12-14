@@ -93,9 +93,15 @@ class Renderer:
     def _ground_table(self, level):
         """Integer ground-top row per world x, built once per level object.
 
-        Matches _ground_at_raw semantics (gaps first, clamp outside the
-        polyline, fixed-point segment lerp) but allocates nothing per column.
+        Reuses the float ground table (level["_gt"]) built at level load,
+        snapping each entry to the 2px pixel grid on access. This avoids
+        building a second, duplicate table in the renderer.
         """
+        gt = level.get("_gt")
+        if gt is not None:
+            return gt
+        # Fallback for levels lacking a prebuilt table (defensive; get_level
+        # always builds one, but tests/headless may build levels directly).
         if level is self._gt_src and self._gt_tab is not None:
             return self._gt_tab
         pts = level["points"]
@@ -223,6 +229,7 @@ class Renderer:
                 # pit: keep background; out-of-range: same treatment
                 col += 2
                 continue
+            top = snap(top)  # float table -> 2px pixel grid int
             # Dirt body with 2px checker speckle.
             fb.fill_rect(col, top, 2, H - top, dirt)
             y = top + 4

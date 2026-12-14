@@ -242,16 +242,23 @@ class SpriteBoundGame:
             })
 
     def _update_particles(self, dt):
-        keep = []
-        for pt in self.particles:
+        # Filter in place: compact surviving particles to the front of the
+        # list and truncate, instead of building a fresh `keep` list every
+        # frame (the WASM build's broken gc.collect() means the old list would
+        # leak until heap exhaustion).
+        j = 0
+        for i in range(len(self.particles)):
+            pt = self.particles[i]
             pt["life"] -= dt
             if pt["life"] <= 0:
                 continue
             pt["x"] += pt["vx"] * dt
             pt["y"] += pt["vy"] * dt
             pt["vy"] += pt["grav"] * dt
-            keep.append(pt)
-        self.particles = keep
+            self.particles[j] = pt
+            j += 1
+        if j < len(self.particles):
+            del self.particles[j:]
 
     # ------------------------------------------------------------------
     # Main step

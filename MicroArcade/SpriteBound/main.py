@@ -11,20 +11,25 @@ from game_core import SpriteBoundGame, SPEED_SCALE
 from renderer import Renderer
 
 
+# Pre-allocated input dict: read_inputs() updates it in place every frame so
+# the per-frame hot path never allocates a fresh dict (the WASM build's
+# broken gc.collect() means transient objects leak and eventually exhaust heap).
+_inp = {}
+
+
 def read_inputs():
-    return {
-        "left": engine_io.LEFT.is_pressed,
-        "right": engine_io.RIGHT.is_pressed,
-        "up": engine_io.UP.is_pressed,
-        "down": engine_io.DOWN.is_pressed,
-        "up_nav": engine_io.UP.is_pressed_autorepeat or engine_io.UP.is_just_pressed,
-        "down_nav": engine_io.DOWN.is_pressed_autorepeat or engine_io.DOWN.is_just_pressed,
-        "a_just": engine_io.A.is_just_pressed,
-        "b_just": engine_io.B.is_just_pressed,
-        "lb_just": engine_io.LB.is_just_pressed,
-        "rb_just": engine_io.RB.is_just_pressed,
-        "menu_just": engine_io.MENU.is_just_pressed,
-    }
+    _inp["left"] = engine_io.LEFT.is_pressed
+    _inp["right"] = engine_io.RIGHT.is_pressed
+    _inp["up"] = engine_io.UP.is_pressed
+    _inp["down"] = engine_io.DOWN.is_pressed
+    _inp["up_nav"] = engine_io.UP.is_pressed_autorepeat or engine_io.UP.is_just_pressed
+    _inp["down_nav"] = engine_io.DOWN.is_pressed_autorepeat or engine_io.DOWN.is_just_pressed
+    _inp["a_just"] = engine_io.A.is_just_pressed
+    _inp["b_just"] = engine_io.B.is_just_pressed
+    _inp["lb_just"] = engine_io.LB.is_just_pressed
+    _inp["rb_just"] = engine_io.RB.is_just_pressed
+    _inp["menu_just"] = engine_io.MENU.is_just_pressed
+    return _inp
 
 
 # Web-emulator components (module-level so the browser can drive one frame
