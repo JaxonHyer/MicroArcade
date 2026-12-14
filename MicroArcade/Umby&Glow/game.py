@@ -158,6 +158,9 @@ def _start_game(glow, clip, coop, autotxt, hard, start, sav):
     tape.player = p1
     tape.players.append(p1)
     story_jump(tape, mons, start, True)
+    # Clear the menu/overlay text so it does not persist on screen when
+    # gameplay begins.
+    tape.clear_overlay()
     gc.collect()
     gc.threshold(16000)
 
