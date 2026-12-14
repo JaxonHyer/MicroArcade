@@ -2,8 +2,19 @@ from umby_compat import const, ptr8, ptr32, uint
 from array import array
 import framebuf
 from utils import ihash
-from display import (get_fb, OFF_X, OFF_Y, SKY, BACK_TERR, MID_TERR,
-    FORE_TERR, SPRITE_BACK, SPRITE_MID, SPRITE_FORE, HUD)
+from display import (get_fb, OFF_X, OFF_Y, SCALE_W, SCALE_H, _SX, _SY,
+    SKY, BACK_TERR, MID_TERR, FORE_TERR, SPRITE_BACK, SPRITE_MID,
+    SPRITE_FORE, HUD)
+
+# Source->output pixel index maps for nearest-neighbour scaling of the
+# 72x40 game world to the 128x71 display buffer (keeps the Thumby's native
+# 72:40 aspect ratio, filling the full screen width).
+_OX = [[] for _ in range(72)]
+_OY = [[] for _ in range(40)]
+for _ox in range(SCALE_W):
+    _OX[_SX[_ox]].append(_ox)
+for _oy in range(SCALE_H):
+    _OY[_SY[_oy]].append(_oy)
 
 # Font by Auri (@Auri#8401)
 _font = (
@@ -60,10 +71,11 @@ class Tape:
         self.players = [] # Player register for interactions
         self.clear_overlay()
         self.clear_stage()
-        # Packed 72x40 RGB565 render buffer (format 1) blitted to the screen
-        # each frame. Little-endian: low byte, then high byte.
-        self._fb_buf = bytearray(72 * 40 * 2)
-        self._fb_fbuf = framebuf.FrameBuffer(self._fb_buf, 72, 40, 1)
+        # Packed RGB565 render buffer (format 1) at the scaled display size
+        # (128x71) - the 72x40 game world is nearest-neighbour scaled to fill
+        # the screen width while keeping the Thumby's native aspect ratio.
+        self._fb_buf = bytearray(SCALE_W * SCALE_H * 2)
+        self._fb_fbuf = framebuf.FrameBuffer(self._fb_buf, SCALE_W, SCALE_H, 1)
 
     def reset(self, p: int):
         self.mons_clear()
@@ -188,9 +200,16 @@ class Tape:
                     color = BACK_TERR
                 else:
                     color = SKY
-                idx = (y * 72 + x) * 2
-                buf[idx] = color & 0xFF
-                buf[idx + 1] = (color >> 8) & 0xFF
+                # Nearest-neighbour scale: write the source pixel (x, y) to
+                # every output pixel it maps to in the 128x71 display buffer.
+                lo = color & 0xFF
+                hi = (color >> 8) & 0xFF
+                for ox in _OX[x]:
+                    ox2 = ox * 2
+                    for oy in _OY[y]:
+                        idx = (oy * SCALE_W + ox) * 2
+                        buf[idx] = lo
+                        buf[idx + 1] = hi
         fb.blit(self._fb_fbuf, OFF_X, OFF_Y)
 
     def clear_stage(self):
