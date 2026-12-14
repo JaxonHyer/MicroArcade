@@ -29,11 +29,81 @@ def _ground_at_raw(points, gaps, x):
     return points[-1][1]
 
 
+def _build_ground_table(points, gaps, width):
+    """Precompute a float ground-top table indexed by integer world x.
+
+    Returns (start, tab) where start is the lowest x the table covers and
+    tab[i] is the ground y at x = start + i (None for a gap). Building this
+    once per level turns the per-frame physics calls to ground_at()/slope_at()
+    into O(1) table lookups instead of an O(points+gaps) linear scan every
+    call -- the dominant cost in the physics hot path.
+    """
+    start = -16
+    end = int(width) + 208
+    n = end - start
+    tab = [None] * n
+    npts = len(points)
+    ng = len(gaps)
+    x_first = points[0][0]
+    x_last = points[-1][0]
+    y_first = points[0][1]
+    y_last = points[-1][1]
+    seg = 0
+    xi = 0
+    for x in range(start, end):
+        # gaps first (matches _ground_at_raw ordering)
+        g = 0
+        while g < ng:
+            gp = gaps[g]
+            if gp[0] <= x < gp[1]:
+                g = -1
+                break
+            g += 1
+        if g < 0:
+            xi += 1
+            continue
+        if x <= x_first:
+            tab[xi] = y_first
+        elif x >= x_last:
+            tab[xi] = y_last
+        else:
+            while seg < npts - 2 and x > points[seg + 1][0]:
+                seg += 1
+            x0, y0 = points[seg]
+            x1, y1 = points[seg + 1]
+            if x1 == x0:
+                tab[xi] = y0
+            else:
+                tab[xi] = y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+        xi += 1
+    return start, tab
+
+
 def ground_at(level, x):
+    gt = level.get("_gt")
+    if gt is not None:
+        start, tab = gt
+        i = int(x) - start
+        if 0 <= i < len(tab) - 1:
+            y0 = tab[i]
+            y1 = tab[i + 1]
+            if y0 is None:
+                return None
+            if y1 is None:
+                return y0
+            frac = x - (start + i)
+            return y0 + (y1 - y0) * frac
+        elif 0 <= i < len(tab):
+            return tab[i]
+        # Outside the cached range: clamp to the ends like the raw scan.
+        pts = level["points"]
+        return pts[-1][1] if x >= pts[-1][0] else pts[0][1]
     return _ground_at_raw(level["points"], level["gaps"], x)
 
 
 def slope_at(level, x):
+    # ground_at() is O(1) via the cached table, so two calls are cheap and
+    # keep the slope interpolation identical to the original implementation.
     a = ground_at(level, x - 4.0)
     b = ground_at(level, x + 4.0)
     if a is None and b is None:
@@ -335,7 +405,7 @@ def get_level(index):
     index = max(0, min(LEVEL_COUNT - 1, int(index)))
     # Return a fresh shallow copy so runtime tweaks never leak across reloads.
     src = _LEVELS[index]
-    return {
+    lvl = {
         "index": index,
         "name": src["name"],
         "points": list(src["points"]),
@@ -346,6 +416,10 @@ def get_level(index):
         "width": src["width"],
         "spawn_x": src["spawn_x"],
     }
+    # Precompute the integer-x ground-top table so per-frame physics lookups
+    # are O(1) instead of an O(points+gaps) scan.
+    lvl["_gt"] = _build_ground_table(lvl["points"], lvl["gaps"], lvl["width"])
+    return lvl
 
 
 def saw_y(hazard, clock):

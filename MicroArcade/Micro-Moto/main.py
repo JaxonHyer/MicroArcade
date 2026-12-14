@@ -9,22 +9,27 @@ from storage import SaveStore
 from audio_haptics import AudioHaptics
 
 
+# Pre-allocated input dict: read_inputs() updates it in place every frame so
+# the per-frame hot path never allocates a fresh 13-key dict (the WASM build's
+# broken gc.collect() means transient objects leak and eventually exhaust heap).
+_inp = {}
+
+
 def read_inputs():
-    return {
-        "up": engine_io.UP.is_pressed,
-        "down": engine_io.DOWN.is_pressed,
-        "left": engine_io.LEFT.is_pressed,
-        "right": engine_io.RIGHT.is_pressed,
-        "a": engine_io.A.is_pressed,
-        "b": engine_io.B.is_pressed,
-        "up_nav": engine_io.UP.is_pressed_autorepeat or engine_io.UP.is_just_pressed,
-        "down_nav": engine_io.DOWN.is_pressed_autorepeat or engine_io.DOWN.is_just_pressed,
-        "left_nav": engine_io.LEFT.is_pressed_autorepeat or engine_io.LEFT.is_just_pressed,
-        "right_nav": engine_io.RIGHT.is_pressed_autorepeat or engine_io.RIGHT.is_just_pressed,
-        "a_just": engine_io.A.is_just_pressed,
-        "b_just": engine_io.B.is_just_pressed,
-        "menu_just": engine_io.MENU.is_just_pressed,
-    }
+    _inp["up"] = engine_io.UP.is_pressed
+    _inp["down"] = engine_io.DOWN.is_pressed
+    _inp["left"] = engine_io.LEFT.is_pressed
+    _inp["right"] = engine_io.RIGHT.is_pressed
+    _inp["a"] = engine_io.A.is_pressed
+    _inp["b"] = engine_io.B.is_pressed
+    _inp["up_nav"] = engine_io.UP.is_pressed_autorepeat or engine_io.UP.is_just_pressed
+    _inp["down_nav"] = engine_io.DOWN.is_pressed_autorepeat or engine_io.DOWN.is_just_pressed
+    _inp["left_nav"] = engine_io.LEFT.is_pressed_autorepeat or engine_io.LEFT.is_just_pressed
+    _inp["right_nav"] = engine_io.RIGHT.is_pressed_autorepeat or engine_io.RIGHT.is_just_pressed
+    _inp["a_just"] = engine_io.A.is_just_pressed
+    _inp["b_just"] = engine_io.B.is_just_pressed
+    _inp["menu_just"] = engine_io.MENU.is_just_pressed
+    return _inp
 
 
 def handle_events(game, ah):

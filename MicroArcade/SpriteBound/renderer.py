@@ -115,6 +115,8 @@ class Renderer:
 
     def _draw_platforms(self, fb, game, sy, shake_x):
         wobble_tile = self.bank.get("tile_vanish")
+        moving_tile = self.bank.get("tile_moving")
+        stage_tile = self.bank.get(game.stage_tiles)
         for plat in game.platforms:
             if plat["vanish"] < 0.0:
                 # Gone; blink back in just before respawning.
@@ -129,11 +131,13 @@ class Renderer:
                     spr.blit(fb, int(plat["x"]) + shake_x,
                              int(plat["y"] - sy) - 1 + dy)
                 continue
-            tile = self.bank.get("tile_moving" if kind == "m" else game.stage_tiles)
+            if kind == "m":
+                self._tile_row(fb, moving_tile, plat, sy, shake_x)
+                continue
             if kind == "v" and plat["vanish"] > 0.0:
                 self._tile_row(fb, wobble_tile, plat, sy, shake_x, jitter=True)
                 continue
-            self._tile_row(fb, tile, plat, sy, shake_x)
+            self._tile_row(fb, stage_tile, plat, sy, shake_x)
 
     def _tile_row(self, fb, tile, plat, sy, shake_x, jitter=False):
         if tile is None:
