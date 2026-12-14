@@ -18,7 +18,6 @@ EXPECTED_SHA = {
 
 # Games the emulator must support and their runtime directories.
 GAMES = {
-    "ThumbPong": "MicroArcade/ThumbPong",
     "Micro-Moto": "MicroArcade/Micro-Moto",
     "SpriteBound": "MicroArcade/SpriteBound",
     "Dig-Dug": "MicroArcade/Dig-Dug",

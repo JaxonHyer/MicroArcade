@@ -1,26 +1,4 @@
 {
-  "ThumbPong": {
-    "dir": "MicroArcade/ThumbPong",
-    "files": [
-      "audio_haptics.py",
-      "icon.bmp",
-      "main.py",
-      "manifest.ini",
-      "pong_engine.py",
-      "renderer.py",
-      "sfx/menu_move.wav",
-      "sfx/menu_ok.wav",
-      "sfx/paddle_l.wav",
-      "sfx/paddle_r.wav",
-      "sfx/powerup.wav",
-      "sfx/score.wav",
-      "sfx/smash.wav",
-      "sfx/wall.wav",
-      "sfx/win.wav",
-      "storage.py",
-      "themes.py"
-    ]
-  },
   "Micro-Moto": {
     "dir": "MicroArcade/Micro-Moto",
     "files": [

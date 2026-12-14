@@ -22,7 +22,6 @@ await emu.init();
 // State each game enters when A is pressed on the title screen. Most go straight
 // to "playing"; Micro-Moto's title has LEVELS/SETTINGS, so A opens level_select.
 const A_START_STATE = {
-    "ThumbPong": "playing",
     "Micro-Moto": "level_select",
     "SpriteBound": "playing",
     "Dig-Dug": "playing",
