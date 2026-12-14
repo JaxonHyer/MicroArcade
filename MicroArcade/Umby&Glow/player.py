@@ -36,7 +36,14 @@ _aim_back_mask = bytearray([112,248,248,248,112])
 def _draw_trail(draw_func, x, y, rdir):
     def trail(x: int, oY: int) -> int:
         ry = int(y)
-        return 3 << ry-oY-1
+        s = ry-oY-1
+        if s < 0:
+            # Trail sits above this 32px band: clip so the shift count never
+            # goes negative (would raise ValueError: negative shift count when
+            # the player is near the top of the screen). s == -1 leaves only
+            # the band's lowest bit; s < -1 draws nothing in this band.
+            return 1 if s == -1 else 0
+        return 3 << s
     for i in range(x-rdir*2, x, rdir):
         draw_func(2, i, trail, None)
 

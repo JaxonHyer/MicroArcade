@@ -193,6 +193,10 @@ class Tape:
             stg[i] = -1
 
     def check_tape(self, x: int, y: int) -> bool:
+        if y < 0 or y >= 64:
+            # No tape pixel exists at a negative row or beyond the two
+            # 32-row bands. Guard against 1 << negative (ValueError).
+            return False
         tape = ptr32(self._tape)
         p = x%216*2+1296
         return bool(tape[p] & (1 << y) if y < 32 else tape[p+1] & (1 << y-32))
