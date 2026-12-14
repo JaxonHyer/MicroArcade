@@ -5,7 +5,9 @@ class W:
         if oY == 0:
             buff[0] = int(shash(x,32,48)) + int(shash(x,16,24)) + int(shash(x,4,16))
             buff[1] = int(abs(int(shash(x,8,32)) - (buff[0] >> 2)))
-            buff[2] = int(x % (buff[0]>>3) == 0)
+            # Guard against buff[0]>>3 == 0 (division by zero in x % ...)
+            _div = buff[0] >> 3
+            buff[2] = int(x % _div == 0) if _div else 0
         v = 0
         for y in range(oY, oY+32):
             v |= (

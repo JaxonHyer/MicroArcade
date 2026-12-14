@@ -551,8 +551,11 @@ class Monsters:
                 dx = plx+10
                 dy = ply+(8 if ply<32 else -8)
             mi -= 1
-        xs[i] += 0 if dx==x or t%(y-dy) else (-1 if dx<x else 1)
-        ys[i] += 0 if dy==y or t%(x-dx) else (-1 if dy<y else 1)
+        # Guard the modulo gates against division by zero: when the prober's
+        # coordinate matches the target (y==dy or x==dx), the gate is 0
+        # (falsy -> move), matching the original intent without crashing.
+        xs[i] += 0 if dx==x or (y-dy and t%(y-dy)) else (-1 if dx<x else 1)
+        ys[i] += 0 if dy==y or (x-dx and t%(x-dx)) else (-1 if dy<y else 1)
         # Attack if its our turn
         if mi == -1:
             ii = i*5
