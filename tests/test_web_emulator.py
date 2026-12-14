@@ -20,7 +20,6 @@ EXPECTED_SHA = {
 GAMES = {
     "Micro-Moto": "MicroArcade/Micro-Moto",
     "SpriteBound": "MicroArcade/SpriteBound",
-    "Dig-Dug": "MicroArcade/Dig-Dug",
     "Pacman": "MicroArcade/Pacman",
     "Umby&Glow": "MicroArcade/Umby&Glow",
 }

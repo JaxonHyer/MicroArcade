@@ -85,46 +85,6 @@
       "sfx/win.wav"
     ]
   },
-  "Dig-Dug": {
-    "dir": "MicroArcade/Dig-Dug",
-    "files": [
-      "audio_haptics.py",
-      "constants.py",
-      "digdug_engine.py",
-      "entities.py",
-      "icon.bmp",
-      "levels.py",
-      "main.py",
-      "manifest.ini",
-      "renderer.py",
-      "sfx/bonus.wav",
-      "sfx/death.wav",
-      "sfx/extra_life.wav",
-      "sfx/fire.wav",
-      "sfx/harpoon.wav",
-      "sfx/hurry.wav",
-      "sfx/menu_move.wav",
-      "sfx/menu_ok.wav",
-      "sfx/pop.wav",
-      "sfx/pump1.wav",
-      "sfx/pump2.wav",
-      "sfx/pump3.wav",
-      "sfx/rock_crush.wav",
-      "sfx/rock_wobble.wav",
-      "sfx/round_clear.wav",
-      "sfx/round_start.wav",
-      "sfx/walk_a5.wav",
-      "sfx/walk_c5.wav",
-      "sfx/walk_c6.wav",
-      "sfx/walk_d5.wav",
-      "sfx/walk_ds5.wav",
-      "sfx/walk_e5.wav",
-      "sfx/walk_f5.wav",
-      "sfx/walk_g5.wav",
-      "sprites.py",
-      "storage.py"
-    ]
-  },
   "Pacman": {
     "dir": "MicroArcade/Pacman",
     "files": [
