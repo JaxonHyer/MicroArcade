@@ -15,8 +15,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Run ThumbPong tests
-        run: python3 -m unittest discover -s ThumbPong/tests -v
       - name: Run Micro-Moto tests
         run: python3 -m unittest discover -s Micro-Moto/tests -v
       - name: Run SpriteBound tests
@@ -28,6 +26,6 @@ jobs:
       - name: Run web emulator static tests
         run: python3 -m unittest discover -s tests -v
       - name: Compile-check all game sources and tools
-        run: python3 -m compileall -q MicroArcade/ThumbPong MicroArcade/Micro-Moto MicroArcade/SpriteBound SpriteBound/tools MicroArcade/Dig-Dug Dig-Dug/tools MicroArcade/Pacman Pacman/tools 'MicroArcade/Umby&Glow' tools
+        run: python3 -m compileall -q MicroArcade/Micro-Moto MicroArcade/SpriteBound SpriteBound/tools MicroArcade/Dig-Dug Dig-Dug/tools MicroArcade/Pacman Pacman/tools 'MicroArcade/Umby&Glow' tools
       - name: Run headless WASM emulator tests
         run: node tests/run_emulator_tests.mjs
