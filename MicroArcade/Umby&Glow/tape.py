@@ -95,8 +95,12 @@ class Tape:
         r1 = -30 if layer == 1 else 0
         r2 = 101 if layer == 1 else 71
         draw = ptr32(self._stage)
+        n = len(img) # art array bound (frames * w bytes)
         for i in range(x if x >= r1 else r1, x+w if x+w <= r2 else r2):
-            b = uint(img[i-o])
+            ii = i-o
+            # Guard against out-of-bounds image index (monsters drawn
+            # far offscreen behind the camera) - out-of-bounds = no pixel.
+            b = uint(img[ii]) if 0 <= ii < n else 0
             draw[p+i*2] |= (b << y) if y >= 0 else (b >> 0-y)
             draw[p+i*2+1] |= (b << y-32) if y >= 32 else (b >> 32-y)
 
@@ -104,8 +108,12 @@ class Tape:
         o = x-f*w
         p = layer*144
         draw = ptr32(self._stage)
+        n = len(img) # art array bound (frames * w bytes)
         for i in range(x if x >= 0 else 0, x+w if x+w < 72 else 71):
-            b = uint(img[i-o])
+            ii = i-o
+            # Guard against out-of-bounds image index (monsters drawn
+            # far offscreen behind the camera) - out-of-bounds = no pixel.
+            b = uint(img[ii]) if 0 <= ii < n else 0
             draw[p+i*2] &= -1 ^ ((b<<y) if y >= 0 else (b>>0-y))
             draw[p+i*2+1] &= -1 ^ ((b<<y-32) if y >= 32 else (b>>32-y))
 

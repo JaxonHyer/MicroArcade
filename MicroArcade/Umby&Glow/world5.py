@@ -107,7 +107,8 @@ class W:
         v = f = 0
         for y in range(oY, oY+32):
             y1 = y-20
-            sp = 1 if int(fsqrt(int(abs(x1*100))))*y1%x1 else 0
+            # Guard against x1 == 0 (division by zero in the modulo)
+            sp = 1 if x1 and int(fsqrt(int(abs(x1*100))))*y1%x1 else 0
             if x1//20%2:
                 sp &= 1 if (snco[(x1+200)%400]*y1)%6 else 0
             sp |= 1 if ((y+x)%2 and -4 <= x1 <= 4) else 0
