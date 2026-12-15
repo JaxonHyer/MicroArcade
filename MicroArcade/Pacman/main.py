@@ -57,8 +57,13 @@ def frame_dt():
     elapsed_ms = _TICKS_DIFF(now, _LAST_TICK_MS)
     _LAST_TICK_MS = now
     dt = elapsed_ms * 0.001
-    if dt < (1.0 / 120.0) or dt > 0.05:
+    # Cap slow frames at 0.05s (the same cap step_simulation enforces) instead of
+    # collapsing to 1/60. Collapsing to 1/60 discards the surplus real time and makes
+    # the game run in slow motion whenever a frame (e.g. the zoom render) exceeds 50ms.
+    if dt < (1.0 / 120.0):
         return 1.0 / 60.0
+    if dt > 0.05:
+        return 0.05
     return dt
 
 
