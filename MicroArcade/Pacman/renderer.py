@@ -109,6 +109,16 @@ class Renderer:
         self._maze_pal_buf = None
         self._maze_pal_fb = None
 
+        # Zoom-view caches: pre-rendered static wall-tile surfaces + radar wall
+        # layer. Without these, the zoom render redraws every wall tile with ~15
+        # individual framebuf calls per tile every frame, which inflates frame
+        # wall-time past 50ms and triggers the dt clamp -> slow motion.
+        self._zoom_tiles = {}
+        self._zoom_tile_keys = None
+        self._zoom_tiles_key = None
+        self._zoom_radar_fb = None
+        self._zoom_radar_key = None
+
         if framebuf is not None and hasattr(framebuf, "GS4_HMSB"):
             # 4-bit indexed 112x120 cached maze surface = only 6,720 bytes!
             self._maze_buf = bytearray((FULL_W * FULL_H) // 2)
@@ -248,6 +258,86 @@ class Renderer:
             pfb.pixel(2, 0, theme["wall_in"])
             pfb.pixel(3, 0, theme["door"])
             pfb.pixel(4, 0, theme["wall_hi"])
+
+    # --- Zoom-view static caches -------------------------------------------------
+    def _zoom_shape_key(self, c, r):
+        """Shape signature for a wall tile: 8 neighbours + outer-frame flag.
+
+        Two wall tiles with the same key render identically, so we can bake each
+        unique shape into a single 8x8 surface and blit it instead of redrawing
+        ~15 framebuf primitives per tile every frame.
+        """
+        return (
+            _is_wall_like(c, r - 1),
+            _is_wall_like(c, r + 1),
+            _is_wall_like(c - 1, r),
+            _is_wall_like(c + 1, r),
+            _is_wall_like(c - 1, r - 1),
+            _is_wall_like(c + 1, r - 1),
+            _is_wall_like(c - 1, r + 1),
+            _is_wall_like(c + 1, r + 1),
+            _is_outer_frame(c, r),
+        )
+
+    def _build_zoom_tile_cache(self, theme, flash_white):
+        """Pre-render every unique zoom wall-tile shape into an 8x8 RGB565 surface.
+
+        Returns (tiles_dict, key_array) where key_array[r*MAZE_COLS+c] is the
+        shape key for static wall tiles (None for non-wall cells) so the per-frame
+        render loop can blit in one call instead of redrawing each tile.
+        """
+        if flash_white:
+            wcol = theme["flash"]
+            wfill = theme["flash_in"]
+            whicol = WHITE
+        else:
+            wcol = theme["wall"]
+            wfill = theme["wall_in"]
+            whicol = theme["wall_hi"]
+
+        tiles = {}
+        key_array = [None] * (MAZE_ROWS * MAZE_COLS)
+        for r in range(MAZE_ROWS):
+            rbase = r * MAZE_COLS
+            for c in range(MAZE_COLS):
+                if STATIC_TILES[rbase + c] != TILE_WALL:
+                    continue
+                key = self._zoom_shape_key(c, r)
+                key_array[rbase + c] = key
+                if key in tiles:
+                    continue
+                buf = bytearray(ZOOM_TILE * ZOOM_TILE * 2)
+                tfb = framebuf.FrameBuffer(buf, ZOOM_TILE, ZOOM_TILE, framebuf.RGB565)
+                self._draw_zoom_wall_tile(tfb, c, r, 0, 0, wcol, wfill, whicol)
+                tiles[key] = tfb
+        return tiles, key_array
+
+    def _build_zoom_radar_cache(self, theme, flash_white):
+        """Pre-render the static 28x31 radar wall layer into one RGB565 surface."""
+        r_wall = theme["flash_in"] if flash_white else theme["wall_in"]
+        buf = bytearray(MAZE_COLS * MAZE_ROWS * 2)
+        rfb = framebuf.FrameBuffer(buf, MAZE_COLS, MAZE_ROWS, framebuf.RGB565)
+        rfb.fill(BLACK)
+        for r in range(MAZE_ROWS):
+            rb = r * MAZE_COLS
+            for c in range(MAZE_COLS):
+                if STATIC_TILES[rb + c] == TILE_WALL:
+                    rfb.pixel(c, r, r_wall)
+        return rfb
+
+    def _ensure_zoom_caches(self, theme, flash_white):
+        """Rebuild zoom caches only when theme or flash state changes."""
+        if framebuf is None:
+            return
+        key = (id(theme), flash_white)
+        if self._zoom_tiles_key == key and self._zoom_radar_key == key:
+            return
+        tiles, key_array = self._build_zoom_tile_cache(theme, flash_white)
+        self._zoom_tiles = tiles
+        self._zoom_tile_keys = key_array
+        self._zoom_tiles_key = key
+        self._zoom_radar_fb = self._build_zoom_radar_cache(theme, flash_white)
+        self._zoom_radar_key = key
 
     def _draw_panel(self, fb, x, y, w, h, border_col, alpha=0.84):
         if _ED_RECT is not None:
@@ -569,6 +659,13 @@ class Renderer:
         show_en = game.phase in ("intro", "ready") or (int(game.blink_t * 6.5) & 1) == 0
         pellets = game.maze.pellets
 
+        # Use the pre-rendered wall-tile cache (one blit per tile) instead of
+        # redrawing ~15 framebuf primitives per wall tile every frame.
+        self._ensure_zoom_caches(theme, game.level_flash_white)
+        zoom_tiles = self._zoom_tiles
+        zoom_keys = self._zoom_tile_keys
+        use_cache = zoom_keys is not None
+
         for r in range(r0, r1 + 1):
             py = oy + r * ZOOM_TILE
             rbase = r * MAZE_COLS
@@ -576,6 +673,12 @@ class Renderer:
                 px = ox + c * ZOOM_TILE
                 t = STATIC_TILES[rbase + c]
                 if t == TILE_WALL:
+                    if use_cache:
+                        tkey = zoom_keys[rbase + c]
+                        tsf = zoom_tiles.get(tkey)
+                        if tsf is not None and hasattr(fb, "blit"):
+                            fb.blit(tsf, px, py, -1)
+                            continue
                     self._draw_zoom_wall_tile(fb, c, r, px, py, wcol, wfill, whicol)
                 elif t == TILE_DOOR:
                     fb.fill_rect(px, py + 3, 8, 2, dcol)
@@ -648,15 +751,17 @@ class Renderer:
             ry = HUD_H + 2
             fb.fill_rect(rx - 1, ry - 1, MAZE_COLS + 2, MAZE_ROWS + 2, BLACK)
             fb.rect(rx - 1, ry - 1, MAZE_COLS + 2, MAZE_ROWS + 2, DARK_GREY)
-            r_wall = theme["wall_in"]
+            # Blit the pre-rendered static wall layer (one call vs ~868 pixels)
+            radar_fb = self._zoom_radar_fb
+            if radar_fb is not None and hasattr(fb, "blit"):
+                fb.blit(radar_fb, rx, ry, -1)
             for r in range(MAZE_ROWS):
                 rb = r * MAZE_COLS
                 py_m = ry + r
                 for c in range(MAZE_COLS):
-                    t = STATIC_TILES[rb + c]
-                    if t == TILE_WALL:
-                        fb.pixel(rx + c, py_m, r_wall)
-                    elif pellets[rb + c] == PELLET_ENERGIZER and show_en:
+                    if STATIC_TILES[rb + c] == TILE_WALL:
+                        continue
+                    if pellets[rb + c] == PELLET_ENERGIZER and show_en:
                         fb.pixel(rx + c, py_m, WHITE)
                     elif pellets[rb + c] == PELLET_DOT:
                         fb.pixel(rx + c, py_m, GREY)
