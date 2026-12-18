@@ -12,6 +12,24 @@ from levels import STAGE_NAMES
 
 INK = 0x1084  # rgb(16, 16, 34) panel ink
 
+# NOTE: this runs on a WASM MicroPython build where gc.collect() is broken, so
+# every transient float/string object leaks until the heap dies. Per-frame hot
+# paths must stay integer-only. math.sin/cos in per-frame code would leak a
+# float each call, so we precompute a 256-step LUT (allocated once at import).
+_AI = 40.7436654315256  # 256 / (2*pi): radians -> LUT index
+_COS = [0] * 256
+_SIN = [0] * 256
+for _i in range(256):
+    _a = _i * 0.02454369260617026  # 2*pi / 256
+    _COS[_i] = int(math.cos(_a) * 256)
+    _SIN[_i] = int(math.sin(_a) * 256)
+del _i, _a
+
+
+def _sin1(t):
+    """int(math.sin(t)) via the LUT -- one float idx op, no per-frame sin."""
+    return _SIN[int(int(t) * _AI) & 255] >> 8
+
 
 class Renderer:
     def __init__(self):
@@ -70,24 +88,27 @@ class Renderer:
             return
 
         # World scene ------------------------------------------------------
+        # Integer time/camera so per-frame arithmetic never creates new floats
+        # (the WASM build's broken gc leaks them and stalls the game).
+        time_i = int(game.time)
         shake_x = 0
         shake_y = 0
         if game.shake > 0:
-            mag = int(game.shake * 40)
-            shake_x = int((game.time * 61.0) % 3) - 1 if mag > 0 else 0
-            shake_y = int((game.time * 47.0) % 3) - 1 if mag > 1 else 0
+            mag = int(game.shake) * 40
+            shake_x = ((time_i * 61) % 3) - 1 if mag > 0 else 0
+            shake_y = ((time_i * 47) % 3) - 1 if mag > 1 else 0
 
-        cam = game.camera
-        parallax = (-cam * 0.35) % 128
-        self._tile_bg(fb, game.stage_bg, parallax + shake_y * 0.5)
+        cam_i = int(game.camera)
+        parallax = ((-cam_i * 35) // 100) % 128
+        self._tile_bg(fb, game.stage_bg, parallax + (shake_y // 2))
 
-        sy = cam - shake_y
-        self._draw_platforms(fb, game, sy, shake_x)
-        self._draw_flag(fb, game, sy, shake_x)
-        self._draw_gems(fb, game, sy, shake_x)
-        self._draw_enemies(fb, game, sy, shake_x)
+        sy = cam_i - shake_y
+        self._draw_platforms(fb, game, sy, shake_x, time_i)
+        self._draw_flag(fb, game, sy, shake_x, time_i)
+        self._draw_gems(fb, game, sy, shake_x, time_i)
+        self._draw_enemies(fb, game, sy, shake_x, time_i)
         self._draw_particles(fb, game, sy)
-        self._draw_pip(fb, game, sy, shake_x)
+        self._draw_pip(fb, game, sy, shake_x, time_i)
 
         if game.flash_t > 0.02:
             # Damage feedback: pulsing red border instead of a full wash so
@@ -113,14 +134,14 @@ class Renderer:
     # World layers
     # ------------------------------------------------------------------
 
-    def _draw_platforms(self, fb, game, sy, shake_x):
+    def _draw_platforms(self, fb, game, sy, shake_x, time_i):
         wobble_tile = self.bank.get("tile_vanish")
         moving_tile = self.bank.get("tile_moving")
         stage_tile = self.bank.get(game.stage_tiles)
         for plat in game.platforms:
             if plat["vanish"] < 0.0:
                 # Gone; blink back in just before respawning.
-                if plat["respawn"] < 0.6 and (game.time * 8.0) % 2 < 1:
+                if plat["respawn"] < 0.6 and (time_i * 8) % 2 < 1:
                     self._tile_row(fb, wobble_tile, plat, sy, shake_x)
                 continue
             kind = plat["kind"]
@@ -129,7 +150,7 @@ class Renderer:
                 if spr is not None:
                     dy = 3 if plat["squash"] > 0 else 0
                     spr.blit(fb, int(plat["x"]) + shake_x,
-                             int(plat["y"] - sy) - 1 + dy)
+                             (int(plat["y"]) - sy) - 1 + dy)
                 continue
             if kind == "m":
                 self._tile_row(fb, moving_tile, plat, sy, shake_x)
@@ -142,15 +163,15 @@ class Renderer:
     def _tile_row(self, fb, tile, plat, sy, shake_x, jitter=False):
         if tile is None:
             x0 = int(plat["x"]) + shake_x
-            y0 = int(plat["y"] - sy)
+            y0 = int(plat["y"]) - sy
             fb.fill_rect(x0, y0, plat["w"], 6, C_GREEN)
             fb.fill_rect(x0, y0 + 6, plat["w"], 2, 0x2104)
             return
         jx = 0
         if jitter:
-            jx = 1 if (int(plat["vanish"] * 40.0) % 2) else -1
+            jx = 1 if (int(plat["vanish"]) * 40 % 2) else -1
         x0 = int(plat["x"]) + shake_x + jx
-        y0 = int(plat["y"] - sy)
+        y0 = int(plat["y"]) - sy
         if y0 > 136 or y0 < -12:
             return
         w = plat["w"]
@@ -159,80 +180,80 @@ class Renderer:
             tile.blit(fb, x, y0)
             x += tile.w
 
-    def _draw_flag(self, fb, game, sy, shake_x):
+    def _draw_flag(self, fb, game, sy, shake_x, time_i):
         spr = self.bank.get("goal_flag")
         fx, fy = game.flag
         if spr is None:
-            fb.fill_rect(int(fx) + 6, int(fy - sy) - 20, 2, 20, C_GOLD)
+            fb.fill_rect(int(fx) + 6, (int(fy) - sy) - 20, 2, 20, C_GOLD)
             return
-        sway = int(math.sin(game.time * 3.0) * 1.0)
-        spr.blit(fb, int(fx) + shake_x + sway, int(fy - sy) - 21)
+        sway = _sin1(time_i * 3)
+        spr.blit(fb, int(fx) + shake_x + sway, (int(fy) - sy) - 21)
 
-    def _draw_gems(self, fb, game, sy, shake_x):
-        frame = int(game.time * 5.0) % 4 + 1
+    def _draw_gems(self, fb, game, sy, shake_x, time_i):
+        frame = (time_i * 5) % 4 + 1
         spr = self.bank.get("gem_%d" % frame)
         for gem in game.gems:
             if gem["taken"]:
                 continue
-            gy = gem["y"] - sy
+            gy = int(gem["y"]) - sy
             if gy < -10 or gy > 136:
                 continue
             if spr is not None:
-                spr.blit(fb, int(gem["x"]) + shake_x, int(gy))
+                spr.blit(fb, int(gem["x"]) + shake_x, gy)
             else:
-                fb.fill_rect(int(gem["x"]), int(gy), 8, 8, C_CYAN)
+                fb.fill_rect(int(gem["x"]), gy, 8, 8, C_CYAN)
 
-    def _draw_enemies(self, fb, game, sy, shake_x):
-        sframe = int(game.time * 5.0) % 2 + 1
-        bframe = int(game.time * 7.0) % 2 + 1
+    def _draw_enemies(self, fb, game, sy, shake_x, time_i):
+        sframe = (time_i * 5) % 2 + 1
+        bframe = (time_i * 7) % 2 + 1
         slime_a = self.bank.get("slime_%d" % sframe)
         slime_b = self.bank.get("slime_%d_L" % sframe)
         squash = self.bank.get("slime_2")
         bat = self.bank.get("bat_%d" % bframe)
         for s in game.slimes:
-            y = s["y"] - sy
+            y = int(s["y"]) - sy
             if y < -12 or y > 136:
                 continue
             if s["dead"]:
                 if s["dead_t"] > 0.2 and squash is not None:
-                    squash.blit(fb, int(s["x"]) + shake_x, int(y))
+                    squash.blit(fb, int(s["x"]) + shake_x, y)
                 continue
             spr = slime_b if s["dir"] < 0 else slime_a
             if spr is not None:
-                spr.blit(fb, int(s["x"]) + shake_x, int(y))
+                spr.blit(fb, int(s["x"]) + shake_x, y)
         for b in game.bats:
-            y = b["y"] - sy
+            y = int(b["y"]) - sy
             if y < -14 or y > 136:
                 continue
             if b["dead"]:
                 if b["dead_t"] > 0.2 and bat is not None:
-                    bat.blit(fb, int(b["x"]) + shake_x, int(y) + 4)
+                    bat.blit(fb, int(b["x"]) + shake_x, y + 4)
                 continue
             if bat is not None:
-                bat.blit(fb, int(b["x"]) + shake_x, int(y))
+                bat.blit(fb, int(b["x"]) + shake_x, y)
 
     def _draw_particles(self, fb, game, sy):
         for pt in game.particles:
-            fb.fill_rect(int(pt["x"]), int(pt["y"] - sy),
+            fb.fill_rect(int(pt["x"]), int(pt["y"]) - sy,
                          pt["size"], pt["size"], pt["color"])
 
-    def _draw_pip(self, fb, game, sy, shake_x):
+    def _draw_pip(self, fb, game, sy, shake_x, time_i):
         p = game.player
         if p["invuln"] > 0 and game.state != "dying" \
-                and (game.time * 12.0) % 2 < 1:
+                and (time_i * 12) % 2 < 1:
             return  # invulnerability blink
         if game.state == "dying" or p["invuln"] > 0.9:
             mode = "hurt"
         elif not p["ground"]:
             mode = "jump" if p["vy"] < -40 else "fall"
         elif abs(p["vx"]) > 12:
-            mode = "run%d" % (int(p["anim_t"] * 10.0) % 2 + 1)
+            mode = "run%d" % (int(p["anim_t"]) * 10 % 2 + 1)
         else:
             mode = "idle"
         face = "" if p["face"] >= 0 else "_L"
         spr = self.bank.get("pip_%s%s" % (mode, face))
         x = int(p["x"]) + shake_x
-        y = int(p["y"] - sy)
+        y = int(p["y"]) - sy
         if spr is None:
             fb.fill_rect(x, y, 12, 14, C_WHITE)
             return
@@ -271,18 +292,19 @@ class Renderer:
         self._center(fb, "A SELECT", 88, "silver")
 
     def _draw_title(self, fb, game):
-        self._tile_bg(fb, "bg_sunset", game.time * 7.0)
+        t = int(game.time)
+        self._tile_bg(fb, "bg_sunset", t * 7)
         logo = self.bank.get("logo")
         if logo is not None:
             logo.blit(fb, 0, 9)
         pip = self.bank.get("title_pip")
         if pip is not None:
-            bob = int(math.sin(game.time * 2.2) * 3.0)
+            bob = (_SIN[int(int(game.time * 2.2) * _AI) & 255] * 3) >> 8
             pip.blit(fb, 46, 34 + bob)
         stage = game.title_stage
         self._center(fb, "< STAGE %d/3 >" % (stage + 1), 78, "cyan")
         self._center(fb, STAGE_NAMES[stage], 88, "gold")
-        if (game.time * 1.6) % 2 < 1.2:
+        if (int(game.time * 8) % 10) < 6:
             self._center(fb, "PRESS A TO CLIMB", 100, "white")
         best = game.best_score
         if best > 0:
@@ -291,8 +313,8 @@ class Renderer:
             self._center(fb, "LB/RB STAGE - A JUMP", 112, "silver")
 
     def _draw_victory(self, fb, game):
-        self._tile_bg(fb, "bg_summit", game.time * 5.0)
-        self._draw_particles(fb, game, game.camera)
+        self._tile_bg(fb, "bg_summit", int(game.time) * 5)
+        self._draw_particles(fb, game, int(game.camera))
         self._panel(fb, 12, 22, 104, 74)
         self._center(fb, "SUMMIT REACHED!", 28, "gold")
         self._center(fb, "SCORE %05d" % game.score, 44, "white")
@@ -300,7 +322,7 @@ class Renderer:
                      56, "cyan")
         self._center(fb, "FALLS %d" % game.falls, 68, "silver")
         if game.new_best:
-            if (game.time * 3.0) % 2 < 1.4:
+            if (int(game.time * 30) % 20) < 14:
                 self._center(fb, "NEW BEST!", 80, "pink")
         else:
             self._center(fb, "BEST %05d" % game.best_score, 80, "gold")

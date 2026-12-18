@@ -172,7 +172,9 @@ class Renderer:
         fb.fill_rect(0, 40, W, 44, mid)
         fb.fill_rect(0, 84, W, 44, low)
         # Dithered band edges (2px checker) for pixel-art gradient.
-        d = int(clock * 6)
+        # int(clock) converts the existing float (no new float object); the
+        # *6 stays integer so the WASM heap doesn't leak a float per frame.
+        d = int(clock) * 6
         for x in range(0, W, 4):
             if ((x >> 2) + d) & 1:
                 fb.fill_rect(x, 38, 2, 2, mid)
@@ -184,7 +186,7 @@ class Renderer:
         for row, half in ((0, 4), (2, 6), (4, 8), (6, 6), (8, 4)):
             fb.fill_rect(sx - half, sy + row, half * 2, 2, c)
         # Pixel clouds drifting (integer drift, quantized to 1/4 unit).
-        ct = int(clock * 4)
+        ct = int(clock) * 4
         cc = rgb(255, 255, 255) if pal is not SKIES[2] else rgb(90, 96, 140)
         for i in range(4):
             cx = (((i * 61 - (cam_i >> 2) + ct * (4 + i) // 4) % 168) - 20) & ~1
@@ -197,8 +199,8 @@ class Renderer:
         h1 = _HILL1
         c0 = pal[4]
         c1 = pal[5]
-        o0 = int(cam_i * 0.35)
-        o1 = int(cam_i * 0.6)
+        o0 = (cam_i * 35) // 100
+        o1 = (cam_i * 3) // 5
         i = 0
         while i <= W:
             j = i + o0
@@ -246,8 +248,10 @@ class Renderer:
 
     def _hazards(self, fb, game, cam, clock):
         lvl = game.level
+        cam_i = int(cam)
+        clk = int(clock)
         for h in lvl["hazards"]:
-            hx = snap(h["x"] - cam)
+            hx = snap(int(h["x"]) - cam_i)
             if h["t"] == "spike":
                 hy = h.get("y")
                 if hy is None:
@@ -268,8 +272,8 @@ class Renderer:
                     continue
                 if hx < -12 or hx > W + 12:
                     continue
-                cy = snap(hy - 4)
-                blink = (int(clock * 4) + (int(h["x"]) >> 3)) & 1
+                cy = snap(int(hy) - 4)
+                blink = (clk * 4 + (int(h["x"]) >> 3)) & 1
                 fb.fill_rect(hx - 6, cy, 12, 6, INK)
                 fb.fill_rect(hx - 4, cy - 4, 8, 4, INK)
                 fb.fill_rect(hx - 8, cy + 2, 16, 2, INK)
@@ -283,18 +287,19 @@ class Renderer:
                 if hx < -14 or hx > W + 14:
                     continue
                 r = 8
-                # Pixel disc.
-                for dy in range(-r, r + 1, 2):
-                    half = int(math.sqrt(max(0, r * r - dy * dy)))
-                    half = (half + 1) & ~1
+                # Pixel disc: precomputed half-widths (no per-frame math.sqrt).
+                halfs = _SAW_HALF
+                for idx in range(9):
+                    half = halfs[idx]
                     if half > 0:
-                        fb.fill_rect(hx - half, cy + dy, half * 2, 2, STEEL)
-                # Teeth ring.
-                ang = clock * h["sp"] * 2.0
+                        fb.fill_rect(hx - half, cy - 8 + idx * 2, half * 2, 2, STEEL)
+                # Teeth ring: rotate 8 teeth via the 256-step cos/sin LUT so no
+                # per-frame math.cos/sin/pi floats leak the WASM heap.
+                ai = int(clock * h["sp"] * 2.0 * _AI) & 255
                 for k in range(8):
-                    a = ang + k * math.pi / 4.0
-                    tx = snap(hx + math.cos(a) * (r + 2))
-                    ty = snap(cy + math.sin(a) * (r + 2))
+                    aik = (ai + k * 32) & 255
+                    tx = snap(hx + (_COS[aik] * 10 >> 8))
+                    ty = snap(cy + (_SIN[aik] * 10 >> 8))
                     if 0 <= tx < W - 1 and 0 <= ty < H - 1:
                         fb.fill_rect(tx, ty, 2, 2, WHITE)
                 # Hub.

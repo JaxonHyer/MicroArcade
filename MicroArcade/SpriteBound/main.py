@@ -53,8 +53,13 @@ def _create():
 def _frame():
     game, renderer = _game, _renderer
     dt = engine.dt()
-    if dt <= 0 or dt > 0.08:
+    # Cap slow frames at 0.08s instead of collapsing to 1/60. Collapsing
+    # discards the surplus real time and makes the game lag whenever a frame
+    # (render + sim) exceeds 80ms. game_core.step() caps dt at 1/30 internally.
+    if dt <= 0:
         dt = 1.0 / 60.0
+    elif dt > 0.08:
+        dt = 0.08
     game.step(dt, read_inputs(), speed=SPEED_SCALE)
     renderer.render(game)
 
