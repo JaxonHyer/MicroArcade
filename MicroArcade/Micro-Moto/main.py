@@ -72,8 +72,13 @@ def _create():
 def _frame():
     store, ah, game, renderer = _store, _ah, _game, _renderer
     dt = engine.dt()
-    if dt <= 0.0 or dt > 0.08:
+    # Cap slow frames at 0.08s (the same threshold used below) instead of
+    # collapsing to 1/60. Collapsing discards the surplus real time and makes
+    # the game lag/slow-motion whenever a frame (render + sim) exceeds 80ms.
+    if dt <= 0.0:
         dt = 1.0 / 60.0
+    elif dt > 0.08:
+        dt = 0.08
     ah.update(dt * 1000.0)
     inp = read_inputs()
     game.step(dt, inp)
