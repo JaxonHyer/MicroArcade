@@ -19,7 +19,7 @@ folder you copy onto the Thumby Color's `/Games/` filesystem.
 
 ```
 MicroArcade/        runtime game sources — one folder per game (MicroArcade/<Game>/)
-ThumbPong/          ThumbPong tests (tests/), asset generator (tools/), README.md
+ThumbPong/          asset generator (tools/), README.md
 Micro-Moto/         Micro-Moto tests (tests/), asset generator (tools/), README.md
 SpriteBound/        SpriteBound tests (tests/), asset builder (tools/), README.md
 Dig-Dug/            Dig-Dug tests (tests/), asset generator (tools/), official headless emulator (emulator/), README.md
@@ -55,7 +55,6 @@ The emulator is verified headlessly with `node tests/run_emulator_tests.mjs`
 Run all test suites from the repository root:
 
 ```bash
-python3 -m unittest discover -s ThumbPong/tests -v
 python3 -m unittest discover -s Micro-Moto/tests -v
 python3 -m unittest discover -s SpriteBound/tests -v
 python3 -m unittest discover -s Dig-Dug/tests -v
@@ -66,7 +65,7 @@ python3 -m unittest discover -s ScoundrelC/tests -v
 Or run everything at once:
 
 ```bash
-for t in ThumbPong/tests Micro-Moto/tests SpriteBound/tests Dig-Dug/tests Pacman/tests ScoundrelC/tests; do
+for t in Micro-Moto/tests SpriteBound/tests Dig-Dug/tests Pacman/tests ScoundrelC/tests; do
   python3 -m unittest discover -s "$t" -v
 done
 ```
