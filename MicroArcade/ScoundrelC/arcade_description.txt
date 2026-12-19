@@ -1,0 +1,3 @@
+A compact digital adaptation of Scoundrel, the 44-card solo dungeon crawl. Face monsters, equip binding weapons, manage one potion per room, and survive all 26 monsters. Original Solitaire card sprites by TinyCircuits are included with attribution.
+
+Controls: Left/Right select a card, A resolves it, Up toggles between weapon and bare-handed combat when either is available, B flees before resolving a room (not twice in a row), Menu starts a new run.
