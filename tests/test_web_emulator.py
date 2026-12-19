@@ -21,6 +21,7 @@ GAMES = {
     "Micro-Moto": "MicroArcade/Micro-Moto",
     "SpriteBound": "MicroArcade/SpriteBound",
     "Pacman": "MicroArcade/Pacman",
+    "ScoundrelC": "MicroArcade/ScoundrelC",
     "Umby&Glow": "MicroArcade/Umby&Glow",
 }
 

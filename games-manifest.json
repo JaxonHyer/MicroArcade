@@ -119,6 +119,18 @@
       "storage.py"
     ]
   },
+  "ScoundrelC": {
+    "dir": "MicroArcade/ScoundrelC",
+    "files": [
+      "arcade_description.txt",
+      "assets/cards.bmp",
+      "icon.bmp",
+      "main.py",
+      "manifest.ini",
+      "renderer.py",
+      "scoundrel.py"
+    ]
+  },
   "Umby&Glow": {
     "dir": "MicroArcade/Umby&Glow",
     "files": [
