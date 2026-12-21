@@ -282,11 +282,12 @@ class Renderer:
                 fb.fill_rect(hx - 2, cy - 2, 4, 4, dot)
                 fb.fill_rect(hx, cy - 2, 2, 2, WHITE)
             elif h["t"] == "saw":
-                sy = saw_y(h, clock)
-                cy = snap(sy)
+                # Cull off-screen before computing the bob, so saw_y (and the
+                # teeth phase) only run for visible saws.
                 if hx < -14 or hx > W + 14:
                     continue
-                r = 8
+                sy = saw_y(h, clock)
+                cy = snap(sy)
                 # Pixel disc: precomputed half-widths (no per-frame math.sqrt).
                 halfs = _SAW_HALF
                 for idx in range(9):
