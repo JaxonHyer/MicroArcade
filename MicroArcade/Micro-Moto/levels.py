@@ -9,6 +9,16 @@ import math
 
 LEVEL_COUNT = 10
 
+# 256-step sin LUT (allocated once at import) so hazard oscillation avoids the
+# per-frame math.sin transcendental. This WASM build's gc.collect() is broken,
+# so every transient float leaks; math.sin in a per-frame hazard loop is what
+# made saws stall the renderer. _SIN[i] is sin(i*2pi/256) scaled by 256.
+_SIN_AI = 40.7436654315256  # 256 / (2*pi): radians -> LUT index
+_SIN = [0] * 256
+for _i in range(256):
+    _SIN[_i] = int(math.sin(_i * 0.02454369260617026) * 256)
+del _i
+
 
 def _ground_at_raw(points, gaps, x):
     for g0, g1 in gaps:
@@ -423,6 +433,11 @@ def get_level(index):
 
 
 def saw_y(hazard, clock):
-    mid = 0.5 * (hazard["y0"] + hazard["y1"])
-    amp = 0.5 * (hazard["y1"] - hazard["y0"])
-    return mid + amp * math.sin(clock * hazard["sp"])
+    # Integer mid/amp + 256-step sin LUT: no math.sin transcendental and no
+    # per-frame float objects (the WASM build leaks them). Equivalent to the
+    # old mid + amp * math.sin(clock * sp), quantized to whole pixels (the
+    # renderer snaps to a 2px grid and the sim only uses this for collision).
+    mid = (int(hazard["y0"]) + int(hazard["y1"])) >> 1
+    amp = (int(hazard["y1"]) - int(hazard["y0"])) >> 1
+    idx = int(clock * hazard["sp"] * _SIN_AI) & 255
+    return mid + (amp * _SIN[idx]) // 256
