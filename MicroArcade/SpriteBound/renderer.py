@@ -141,7 +141,7 @@ class Renderer:
         for plat in game.platforms:
             if plat["vanish"] < 0.0:
                 # Gone; blink back in just before respawning.
-                if plat["respawn"] < 0.6 and (time_i * 8) % 2 < 1:
+                if plat["respawn"] < 0.6 and (int(game.time * 8) % 2) < 1:
                     self._tile_row(fb, wobble_tile, plat, sy, shake_x)
                 continue
             kind = plat["kind"]
@@ -240,7 +240,7 @@ class Renderer:
     def _draw_pip(self, fb, game, sy, shake_x, time_i):
         p = game.player
         if p["invuln"] > 0 and game.state != "dying" \
-                and (time_i * 12) % 2 < 1:
+                and (int(game.time * 12) % 2) < 1:
             return  # invulnerability blink
         if game.state == "dying" or p["invuln"] > 0.9:
             mode = "hurt"
