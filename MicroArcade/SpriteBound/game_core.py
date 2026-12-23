@@ -21,14 +21,39 @@ FRICTION = 8.0          # exponential vx decay when no input
 COYOTE_TIME = 0.09
 JUMP_BUFFER = 0.12
 
-# SpriteBound runs 1.75x faster than real-time: the tick interval is scaled
-# down so each engine tick advances 1.75x the game-time. Applied at the call
+# SpriteBound runs 1.25x faster than real-time: the tick interval is scaled
+# down so each engine tick advances 1.25x the game-time. Applied at the call
 # site in main.py (step() defaults to 1.0 so the pure simulation stays
 # frame-accurate for tests). The tick rate is 30 FPS (see main.py); effective
 # speed equals SPEED_SCALE regardless of FPS as long as dt is not clamped, so
 # the dt cap below is raised to 1/25 to leave headroom above a 30 FPS frame
-# (1/30) and keep the 1.75x speed exact under frame jitter.
-SPEED_SCALE = 1.75
+# (1/30) and keep the 1.25x speed exact under frame jitter.
+SPEED_SCALE = 1.25
+
+# Integer SIN/COS LUT (256 steps, scaled by 256). Built once at import via
+# math (one-time cost); per-frame code reads the integer LUT so no libm float
+# is allocated on the hot path. math.sin/cos/radians in per-frame code would
+# each allocate a float (and call into libm), which on the real RP2350 stalls
+# the game via GC pressure -- the emulator is fast enough to hide it, the
+# device is not.
+_SIN_AI = 40.7436654315256  # 256 / (2*pi): radians -> LUT index
+_SIN = [0] * 256
+_COS = [0] * 256
+for _i in range(256):
+    _a = _i * 0.02454369260617026  # 2*pi / 256
+    _SIN[_i] = int(math.sin(_a) * 256)
+    _COS[_i] = int(math.cos(_a) * 256)
+del _i, _a
+
+
+def _sin(t):
+    """math.sin(t) via the LUT -- no per-frame libm float allocation."""
+    return _SIN[int(t * _SIN_AI) & 255] / 256.0
+
+
+def _cos(t):
+    """math.cos(t) via the LUT -- no per-frame libm float allocation."""
+    return _COS[int(t * _SIN_AI) & 255] / 256.0
 
 PIP_W = 12
 PIP_H = 14
@@ -234,9 +259,9 @@ class SpriteBoundGame:
         for i in range(count):
             if len(self.particles) >= 44:
                 self.particles.pop(0)
-            ang = math.radians((i * 137.5 + self.time * 91.0) % 360)
-            vx = speed * math.cos(ang)
-            vy = speed * math.sin(ang) - up
+            ang = ((i * 137.5 + self.time * 91.0) % 360) * 0.017453292519943295
+            vx = speed * _cos(ang)
+            vy = speed * _sin(ang) - up
             self.particles.append({
                 "x": x, "y": y, "vx": vx, "vy": vy,
                 "life": life * (0.6 + 0.4 * ((i * 7) % 5) / 4.0),
@@ -271,7 +296,7 @@ class SpriteBoundGame:
         # Cap raw dt against stalls, then apply the speed scale so the
         # simulation advances `speed`x game-time per tick. The cap is 1/25:
         # above a 30 FPS frame (1/30) so steady-state frames are never clamped
-        # (preserving the exact 1.75x speed), while still bounding a stalled
+        # (preserving the exact 1.25x speed), while still bounding a stalled
         # frame's game-time advance.
         dt = min(dt, 1.0 / 25.0) * speed
         self.time += dt
@@ -404,7 +429,7 @@ class SpriteBoundGame:
             if kind == MOVER:
                 t = (self.stage_time / max(0.1, plat["period"])) * 6.2831853 \
                     + plat["phase"]
-                new_x = plat["base_x"] + plat["range"] * math.sin(t)
+                new_x = plat["base_x"] + plat["range"] * _sin(t)
                 plat["dx"] = new_x - plat["x"]
                 plat["x"] = new_x
             elif kind == VANISH:
@@ -540,8 +565,8 @@ class SpriteBoundGame:
                 b["dead_t"] -= dt
                 continue
             b["t"] += dt
-            b["y"] = b["ay"] + BAT_WOBBLE_Y * math.sin(b["t"] * 2.2)
-            b["x"] = clamp(b["ax"] + BAT_WOBBLE_X * math.sin(b["t"] * 0.9),
+            b["y"] = b["ay"] + BAT_WOBBLE_Y * _sin(b["t"] * 2.2)
+            b["x"] = clamp(b["ax"] + BAT_WOBBLE_X * _sin(b["t"] * 0.9),
                            2.0, 112.0)
 
     def _collide_enemies(self):

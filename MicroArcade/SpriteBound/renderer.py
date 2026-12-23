@@ -31,12 +31,48 @@ def _sin1(t):
     return _SIN[int(int(t) * _AI) & 255] >> 8
 
 
+# Precomputed sprite-name lookups so the per-frame hot path never formats a
+# string. The % operator allocates a fresh str every frame; on the real
+# RP2350 those per-frame string allocations pile up as GC pressure and cause
+# stutter (the emulator is fast enough to hide it). Indexed by the integer
+# frame/anim values the renderer already computes.
+_GEM_NAMES = ("gem_1", "gem_2", "gem_3", "gem_4")
+_SLIME_NAMES = ("slime_1", "slime_2")
+_SLIME_L_NAMES = ("slime_1_L", "slime_2_L")
+_BAT_NAMES = ("bat_1", "bat_2")
+# pip sprite name -> keyed by (mode, face). mode in {hurt,jump,fall,idle,
+# run1,run2}; face in {"", "_L"}.
+_PIP_NAMES = {
+    ("hurt", ""): "pip_hurt", ("hurt", "_L"): "pip_hurt_L",
+    ("jump", ""): "pip_jump", ("jump", "_L"): "pip_jump_L",
+    ("fall", ""): "pip_fall", ("fall", "_L"): "pip_fall_L",
+    ("idle", ""): "pip_idle", ("idle", "_L"): "pip_idle_L",
+    ("run1", ""): "pip_run1", ("run1", "_L"): "pip_run1_L",
+    ("run2", ""): "pip_run2", ("run2", "_L"): "pip_run2_L",
+}
+
+
 class Renderer:
     def __init__(self):
         self.bank = AssetBank("assets")
         self.font = BitmapFont(self.bank)
         self._bg = None
         self._bg_name = None
+        # Cached HUD strings: only re-format when the underlying value
+        # changes, so steady-state frames allocate no strings at all.
+        self._score_str = None
+        self._score_val = -1
+        self._gems_str = None
+        self._gems_val = (-1, -1)
+        self._falls_str = None
+        self._falls_val = -1
+        # Title-screen cached strings (title loops in attract mode).
+        self._title_stage_str = None
+        self._title_stage_val = -1
+        self._title_best_str = None
+        self._title_best_val = -1
+        # Victory-screen cached strings (built once; values are final on victory).
+        self._vic_strs = None
 
     # ------------------------------------------------------------------
     # Helpers
@@ -190,8 +226,8 @@ class Renderer:
         spr.blit(fb, int(fx) + shake_x + sway, (int(fy) - sy) - 21)
 
     def _draw_gems(self, fb, game, sy, shake_x, time_i):
-        frame = (time_i * 5) % 4 + 1
-        spr = self.bank.get("gem_%d" % frame)
+        frame = (time_i * 5) % 4
+        spr = self.bank.get(_GEM_NAMES[frame])
         for gem in game.gems:
             if gem["taken"]:
                 continue
@@ -204,12 +240,12 @@ class Renderer:
                 fb.fill_rect(int(gem["x"]), gy, 8, 8, C_CYAN)
 
     def _draw_enemies(self, fb, game, sy, shake_x, time_i):
-        sframe = (time_i * 5) % 2 + 1
-        bframe = (time_i * 7) % 2 + 1
-        slime_a = self.bank.get("slime_%d" % sframe)
-        slime_b = self.bank.get("slime_%d_L" % sframe)
+        sframe = (time_i * 5) % 2
+        bframe = (time_i * 7) % 2
+        slime_a = self.bank.get(_SLIME_NAMES[sframe])
+        slime_b = self.bank.get(_SLIME_L_NAMES[sframe])
         squash = self.bank.get("slime_2")
-        bat = self.bank.get("bat_%d" % bframe)
+        bat = self.bank.get(_BAT_NAMES[bframe])
         for s in game.slimes:
             y = int(s["y"]) - sy
             if y < -12 or y > 136:
@@ -247,11 +283,11 @@ class Renderer:
         elif not p["ground"]:
             mode = "jump" if p["vy"] < -40 else "fall"
         elif abs(p["vx"]) > 12:
-            mode = "run%d" % (int(p["anim_t"]) * 10 % 2 + 1)
+            mode = ("run1", "run2")[int(p["anim_t"]) * 10 % 2]
         else:
             mode = "idle"
         face = "" if p["face"] >= 0 else "_L"
-        spr = self.bank.get("pip_%s%s" % (mode, face))
+        spr = self.bank.get(_PIP_NAMES[(mode, face)])
         x = int(p["x"]) + shake_x
         y = int(p["y"]) - sy
         if spr is None:
@@ -265,13 +301,25 @@ class Renderer:
 
     def _draw_hud(self, fb, game):
         self.font.draw(fb, game.stage_name, 2, 2, "gold")
-        self._right(fb, "%05d" % game.score, 2, "white")
+        # Score: reformat only when it changes.
+        if game.score != self._score_val:
+            self._score_val = game.score
+            self._score_str = "%05d" % game.score
+        self._right(fb, self._score_str, 2, "white")
         gem = self.bank.get("gem_1")
         if gem is not None:
             gem.blit(fb, 2, 11)
-        self.font.draw(fb, "%d/%d" % (game.gems_got, game.gems_total), 12, 12, "cyan")
+        # Gem tally: reformat only when the count changes.
+        gt = (game.gems_got, game.gems_total)
+        if gt != self._gems_val:
+            self._gems_val = gt
+            self._gems_str = "%d/%d" % gt
+        self.font.draw(fb, self._gems_str, 12, 12, "cyan")
         if game.falls > 0:
-            self._right(fb, "FALLS %d" % game.falls, 12, "silver")
+            if game.falls != self._falls_val:
+                self._falls_val = game.falls
+                self._falls_str = "FALLS %d" % game.falls
+            self._right(fb, self._falls_str, 12, "silver")
 
     def _draw_clear(self, fb, game):
         self._panel(fb, 14, 38, 100, 34)
@@ -302,14 +350,21 @@ class Renderer:
             bob = (_SIN[int(int(game.time * 2.2) * _AI) & 255] * 3) >> 8
             pip.blit(fb, 46, 34 + bob)
         stage = game.title_stage
-        self._center(fb, "< STAGE %d/3 >" % (stage + 1), 78, "cyan")
+        if stage != self._title_stage_val:
+            self._title_stage_val = stage
+            self._title_stage_str = "< STAGE %d/3 >" % (stage + 1)
+        self._center(fb, self._title_stage_str, 78, "cyan")
         self._center(fb, STAGE_NAMES[stage], 88, "gold")
         if (int(game.time * 8) % 10) < 6:
             self._center(fb, "PRESS A TO CLIMB", 100, "white")
         best = game.best_score
         if best > 0:
-            self._center(fb, "BEST %05d" % best, 112, "silver")
+            if best != self._title_best_val:
+                self._title_best_val = best
+                self._title_best_str = "BEST %05d" % best
+            self._center(fb, self._title_best_str, 112, "silver")
         else:
+            self._title_best_val = -1
             self._center(fb, "LB/RB STAGE - A JUMP", 112, "silver")
 
     def _draw_victory(self, fb, game):
@@ -317,13 +372,19 @@ class Renderer:
         self._draw_particles(fb, game, int(game.camera))
         self._panel(fb, 12, 22, 104, 74)
         self._center(fb, "SUMMIT REACHED!", 28, "gold")
-        self._center(fb, "SCORE %05d" % game.score, 44, "white")
-        self._center(fb, "GEMS %d/%d" % (game.gems_run, game.gems_possible_run),
-                     56, "cyan")
-        self._center(fb, "FALLS %d" % game.falls, 68, "silver")
+        if self._vic_strs is None:
+            self._vic_strs = (
+                "%05d" % game.score,
+                "GEMS %d/%d" % (game.gems_run, game.gems_possible_run),
+                "FALLS %d" % game.falls,
+                "%05d" % game.best_score,
+            )
+        self._center(fb, self._vic_strs[0], 44, "white")
+        self._center(fb, self._vic_strs[1], 56, "cyan")
+        self._center(fb, self._vic_strs[2], 68, "silver")
         if game.new_best:
             if (int(game.time * 30) % 20) < 14:
                 self._center(fb, "NEW BEST!", 80, "pink")
         else:
-            self._center(fb, "BEST %05d" % game.best_score, 80, "gold")
+            self._center(fb, "BEST " + self._vic_strs[3], 80, "gold")
         self._center(fb, "PRESS A", 90, "white")
