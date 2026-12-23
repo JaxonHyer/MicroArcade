@@ -59,7 +59,7 @@ _renderer = None
 
 def _create():
     global _store, _ah, _game, _renderer
-    engine.fps_limit(60)
+    engine.fps_limit(30)
     _store = SaveStore()
     _ah = AudioHaptics(
         sound_on=bool(_store.get("sound_on")),
@@ -72,11 +72,13 @@ def _create():
 def _frame():
     store, ah, game, renderer = _store, _ah, _game, _renderer
     dt = engine.dt()
-    # Cap slow frames at 0.08s (the same threshold used below) instead of
-    # collapsing to 1/60. Collapsing discards the surplus real time and makes
+    # Cap slow frames at 0.08s instead of collapsing to 1/30 (the 30 FPS
+    # frame interval). Collapsing discards the surplus real time and makes
     # the game lag/slow-motion whenever a frame (render + sim) exceeds 80ms.
+    # At 30 FPS a steady-state frame is 1/30 (~0.033s), well below the 0.08s
+    # cap, so the 1.0x real-time speed is preserved exactly.
     if dt <= 0.0:
-        dt = 1.0 / 60.0
+        dt = 1.0 / 30.0
     elif dt > 0.08:
         dt = 0.08
     ah.update(dt * 1000.0)

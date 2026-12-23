@@ -42,7 +42,7 @@ _renderer = None
 
 def _create():
     global _store, _audio, _game, _renderer
-    engine.fps_limit(60)
+    engine.fps_limit(30)
     engine_draw.set_background_color(0)
     _store = SaveStore()
     _audio = Audio(sound_on=bool(_store.get("sound_on")))
@@ -53,11 +53,13 @@ def _create():
 def _frame():
     game, renderer = _game, _renderer
     dt = engine.dt()
-    # Cap slow frames at 0.08s instead of collapsing to 1/60. Collapsing
-    # discards the surplus real time and makes the game lag whenever a frame
-    # (render + sim) exceeds 80ms. game_core.step() caps dt at 1/30 internally.
+    # Cap slow frames at 0.08s instead of collapsing to 1/30 (the 30 FPS
+    # frame interval). Collapsing discards the surplus real time and makes the
+    # game lag whenever a frame (render + sim) exceeds 80ms. game_core.step()
+    # caps dt at 1/25 internally, above a 30 FPS frame, so steady-state frames
+    # are never clamped and the 1.75x speed is preserved.
     if dt <= 0:
-        dt = 1.0 / 60.0
+        dt = 1.0 / 30.0
     elif dt > 0.08:
         dt = 0.08
     game.step(dt, read_inputs(), speed=SPEED_SCALE)
