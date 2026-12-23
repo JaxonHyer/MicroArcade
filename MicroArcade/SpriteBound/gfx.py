@@ -181,9 +181,17 @@ class BitmapFont:
     def __init__(self, bank):
         self.bank = bank
         self._glyphs = {}
+        # Color name -> small index, so glyph cache keys can be a single int
+        # (ord(ch) * 8 + color_idx) instead of a freshly-allocated (ch, color)
+        # tuple on every draw call -- tuple keys allocate per character per
+        # frame and add GC pressure on the real device.
+        self._color_idx = {}
+        for _i, _name in enumerate(self.COLORS):
+            self._color_idx[_name] = _i
+        del _i, _name
 
     def _glyph(self, ch, color):
-        key = (ch, color)
+        key = ord(ch) * 8 + self._color_idx.get(color, 0)
         spr = self._glyphs.get(key, False)
         if spr is False:
             spr = None
