@@ -88,11 +88,10 @@ Copy the entire **`MicroArcade/Pacman/`** folder to **`/Games/Pacman/`** on your
 - Strictly avoids CPython-only features (`math.hypot`, non-unit slice steps `[::-1]`, and integers beyond MicroPython's 31-bit small-int limit).
 - Fits comfortably inside RP2350's ~200 KB MicroPython GC heap (`~143 KB` uncollected at boot; `gc.collect()` between imports on `sys.platform == "rp2"`).
 
-## Regenerating Assets & Running Tests
+## Regenerating Assets
 
 From the repository root:
 
 ```bash
 python3 Pacman/tools/generate_assets.py
-python3 -m unittest discover -s Pacman/tests -v
 ```
