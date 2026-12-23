@@ -80,5 +80,5 @@ python3 Pacman/tools/generate_assets.py
 ## Requirements
 
 - Python 3.8+ for the local test suites and asset generators.
-- A Thumby Color (Thumby Color OS) to run the games on-device, installed via
+- A Thumby Color (Thumby Color Tiny OS) to run the games on-device, installed via
   Thonny or the Thumby Color Code Editor.
