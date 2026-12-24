@@ -1,8 +1,8 @@
 # MicroArcade
 
 A collection of small, full-color arcade games for the **TinyCircuits Thumby Color**
-(128×128 RGB565, RP2350 MicroPython / Tiny Game Engine). Each game is a self-contained
-folder you copy onto the Thumby Color's `/Games/` filesystem.
+(128×128 RGB565, RP2350 MicroPython / Tiny Game Engine). Each game is inside the MicroArcade/
+folder that you should copy onto the Thumby Color's `/Games/` filesystem.
 
 ## Games
 
