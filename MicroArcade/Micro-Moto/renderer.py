@@ -83,12 +83,20 @@ CYAN = rgb(90, 230, 255)
 GREY = rgb(150, 150, 160)
 STEEL = rgb(196, 200, 210)
 DARKSTEEL = rgb(110, 114, 128)
+# Rider palette cached once -- rgb(...) returns a non-small int, and this
+# WASM build's broken gc leaks every int created per frame.
+RIDER_LEG = rgb(40, 60, 140)
+RIDER_BODY = rgb(60, 110, 220)
+RIDER_SKIN = rgb(255, 214, 170)
+SKY_CLOUD_NIGHT = rgb(90, 96, 140)
 
 
 class Renderer:
     def __init__(self):
         self._gt_src = None   # level object the ground table was built from
         self._gt_tab = None   # list[int|None]: ground top y for x in [-16, ...)
+        self._tkey = -1       # cached timer tenth-second tick
+        self._tstr = ""       # cached timer string (avoid per-frame str alloc)
 
     def _ground_table(self, level):
         """Integer ground-top row per world x, built once per level object.
@@ -187,7 +195,7 @@ class Renderer:
             fb.fill_rect(sx - half, sy + row, half * 2, 2, c)
         # Pixel clouds drifting (integer drift, quantized to 1/4 unit).
         ct = int(clock) * 4
-        cc = rgb(255, 255, 255) if pal is not SKIES[2] else rgb(90, 96, 140)
+        cc = WHITE if pal is not SKIES[2] else SKY_CLOUD_NIGHT
         for i in range(4):
             cx = (((i * 61 - (cam_i >> 2) + ct * (4 + i) // 4) % 168) - 20) & ~1
             cy = 14 + (i % 3) * 16
@@ -332,14 +340,19 @@ class Renderer:
         sa = _SIN[ai]
         si = int(p["spin"] * _AI)
 
-        def rot(lx, ly):
-            return (x + ((lx * ca - ly * sa) >> 8),
-                    y + ((lx * sa + ly * ca) >> 8))
+        # Inline rotation (no tuple allocation -- this broken-gc WASM build
+        # leaks every transient tuple; the old rot() helper made ~10 tuples
+        # per frame). rotx/roty are plain locals.
+        def rotx(lx, ly):
+            return x + ((lx * ca - ly * sa) >> 8)
+
+        def roty(lx, ly):
+            return y + ((lx * sa + ly * ca) >> 8)
 
         # Wheels (blocky rings).
         for lx in (-6, 6):
-            wx, wy = rot(lx, 3)
-            wx, wy = snap(wx), snap(wy)
+            wx = snap(rotx(lx, 3))
+            wy = snap(roty(lx, 3))
             if not (0 <= wx < W - 5 and 0 <= wy < H - 5):
                 continue
             fb.fill_rect(wx - 4, wy - 4, 8, 8, INK)
@@ -354,27 +367,36 @@ class Renderer:
             fb.fill_rect(wx - 1, wy - 1, 2, 2, WHITE)
 
         # Frame: rear wheel -> seat -> front wheel.
-        rwx, rwy = rot(-6, 3)
-        fwx, fwy = rot(6, 3)
-        ctx, cty = rot(0, -2)
+        rwx = rotx(-6, 3)
+        rwy = roty(-6, 3)
+        fwx = rotx(6, 3)
+        fwy = roty(6, 3)
+        ctx = rotx(0, -2)
+        cty = roty(0, -2)
         self._thick_line(fb, rwx, rwy, ctx, cty, ORANGE)
         self._thick_line(fb, ctx, cty, fwx, fwy, ORANGE)
         # Engine block.
-        ex, ey = rot(0, 2)
+        ex = rotx(0, 2)
+        ey = roty(0, 2)
         fb.fill_rect(snap(ex) - 3, snap(ey) - 2, 6, 5, DARKSTEEL)
         fb.fill_rect(snap(ex) - 1, snap(ey) - 2, 2, 2, RED)
 
         # Rider: legs, torso, head, helmet.
-        hip_x, hip_y = rot(-1, -4)
-        sh_x, sh_y = rot(1, -9)
-        self._thick_line(fb, hip_x, hip_y, ctx, cty, rgb(40, 60, 140))
-        self._thick_line(fb, hip_x, hip_y, sh_x, sh_y, rgb(60, 110, 220))
+        hip_x = rotx(-1, -4)
+        hip_y = roty(-1, -4)
+        sh_x = rotx(1, -9)
+        sh_y = roty(1, -9)
+        self._thick_line(fb, hip_x, hip_y, ctx, cty, RIDER_LEG)
+        self._thick_line(fb, hip_x, hip_y, sh_x, sh_y, RIDER_BODY)
         # arm to bars
-        hbx, hby = rot(5, -5)
-        self._thick_line(fb, sh_x, sh_y, hbx, hby, rgb(60, 110, 220))
-        hd_x, hd_y = rot(2, -12)
-        hx0, hy0 = snap(hd_x) - 2, snap(hd_y) - 2
-        fb.fill_rect(hx0, hy0, 6, 6, rgb(255, 214, 170))
+        hbx = rotx(5, -5)
+        hby = roty(5, -5)
+        self._thick_line(fb, sh_x, sh_y, hbx, hby, RIDER_BODY)
+        hd_x = rotx(2, -12)
+        hd_y = roty(2, -12)
+        hx0 = snap(hd_x) - 2
+        hy0 = snap(hd_y) - 2
+        fb.fill_rect(hx0, hy0, 6, 6, RIDER_SKIN)
         # helmet + visor
         fb.fill_rect(hx0 - 1, hy0 - 2, 8, 4, RED)
         fb.fill_rect(hx0 + 2, hy0 + 1, 4, 2, INK)
@@ -405,7 +427,14 @@ class Renderer:
     def _hud(self, fb, game):
         fb.fill_rect(0, 0, W, 11, INK)
         t = game.elapsed
-        self.text("%d:%04.1f" % (int(t) // 60, t % 60), 3, 2, GOLD)
+        # Cache the timer string: the "%d:%04.1f" format creates a new str
+        # every frame and this broken-gc WASM build leaks each one. Re-format
+        # only when the tenth-second tick changes.
+        key = int(t * 10)
+        if key != self._tkey:
+            self._tkey = key
+            self._tstr = "%d:%04.1f" % (key // 600, (key % 600) / 10.0)
+        self.text(self._tstr, 3, 2, GOLD)
         name = game.level["name"]
         self.text(name, W - len(name) * 6 - 3, 2, WHITE)
         # star row for level select preview during race: show unlocked progress
