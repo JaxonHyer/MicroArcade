@@ -694,9 +694,9 @@ def _flatten_levels():
     hz = array.array("f")
     idx = []
     for (name, pts, gaps, h, finish, par, width, spawn_x) in _LEVELS:
-        poff = len(pt) // 2
+        poff = len(pt)
         pt.extend(pts)
-        goff = len(gp) // 2
+        goff = len(gp)
         gp.extend(gaps)
         hoff = len(hz)
         nh = int(h[0])
