@@ -352,7 +352,7 @@ class Renderer:
         stage = game.title_stage
         if stage != self._title_stage_val:
             self._title_stage_val = stage
-            self._title_stage_str = "< STAGE %d/3 >" % (stage + 1)
+            self._title_stage_str = "< STAGE %d/23 >" % (stage + 1)
         self._center(fb, self._title_stage_str, 78, "cyan")
         self._center(fb, STAGE_NAMES[stage], 88, "gold")
         if (int(game.time * 8) % 10) < 6:

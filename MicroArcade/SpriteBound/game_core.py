@@ -94,7 +94,7 @@ class SpriteBoundGame:
         self.state = "title"
         self.title_stage = 0
         if store is not None:
-            self.title_stage = clamp(store.get("last_stage"), 0, 2)
+            self.title_stage = clamp(store.get("last_stage"), 0, 22)
         self.title_t = 0.0
         self.best_score = store.get("best_score") if store is not None else 0
         self.best_falls = store.get("best_falls") if store is not None else -1
@@ -200,7 +200,7 @@ class SpriteBoundGame:
             })
 
     def start_run(self, stage):
-        self.stage = clamp(stage, 0, 2)
+        self.stage = clamp(stage, 0, 22)
         self.score = 0
         self.falls = 0
         self.gems_run = 0
@@ -330,11 +330,11 @@ class SpriteBoundGame:
     def _step_title(self, dt, inp):
         self.title_t += dt
         if inp.get("lb_just"):
-            self.title_stage = (self.title_stage - 1) % 3
+            self.title_stage = (self.title_stage - 1) % 23
             if self.audio is not None:
                 self.audio.play("menu_move")
         if inp.get("rb_just"):
-            self.title_stage = (self.title_stage + 1) % 3
+            self.title_stage = (self.title_stage + 1) % 23
             if self.audio is not None:
                 self.audio.play("menu_move")
         if inp.get("a_just"):
@@ -353,11 +353,11 @@ class SpriteBoundGame:
             self.state = "playing"
             return
         if inp.get("up_nav"):
-            self.pause_idx = (self.pause_idx - 1) % 3
+            self.pause_idx = (self.pause_idx - 1) % 23
             if self.audio is not None:
                 self.audio.play("menu_move")
         elif inp.get("down_nav"):
-            self.pause_idx = (self.pause_idx + 1) % 3
+            self.pause_idx = (self.pause_idx + 1) % 23
             if self.audio is not None:
                 self.audio.play("menu_move")
         if inp.get("a_just"):
