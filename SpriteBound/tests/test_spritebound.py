@@ -198,12 +198,14 @@ class TestAssets(SpriteBoundTestCase):
 
 class TestLevels(SpriteBoundTestCase):
     def test_three_stages_exist(self):
-        from levels import STAGES, STAGE_NAMES, STAGE_BGS
-        self.assertEqual(len(STAGES), 3)
-        self.assertEqual(len(STAGE_NAMES), 3)
-        self.assertEqual(len(STAGE_BGS), 3)
+        from levels import STAGES, STAGE_NAMES, STAGE_BGS, STAGE_TILESET
+        self.assertEqual(len(STAGES), 23)
+        self.assertEqual(len(STAGE_NAMES), 23)
+        self.assertEqual(len(STAGE_BGS), 23)
+        self.assertEqual(len(STAGE_TILESET), 23)
         for stage in STAGES:
             self.assertIn(stage["bg"], STAGE_BGS)
+            self.assertIn(stage["tiles"], STAGE_TILESET)
 
     def test_platform_kinds_and_content(self):
         from levels import STAGES
@@ -297,7 +299,7 @@ class TestGameplay(SpriteBoundTestCase):
 
     def test_stage_select_wraps(self):
         game = self._game()
-        for _ in range(3):
+        for _ in range(23):
             game.step(1 / 60, {"rb_just": True})
         self.assertEqual(game.title_stage, 0)
 
