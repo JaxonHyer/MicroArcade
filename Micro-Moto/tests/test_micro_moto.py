@@ -58,9 +58,9 @@ class TestMicroMoto(unittest.TestCase):
                 self.assertEqual(f.read(4), b"RIFF")
 
     # ---------------------------------------------------------------- levels
-    def test_catalog_has_ten_deterministic_courses(self):
+    def test_catalog_has_twenty_deterministic_courses(self):
         from levels import get_level, LEVEL_COUNT, ground_at
-        self.assertEqual(LEVEL_COUNT, 10)
+        self.assertEqual(LEVEL_COUNT, 20)
         names = set()
         for i in range(LEVEL_COUNT):
             lvl = get_level(i)

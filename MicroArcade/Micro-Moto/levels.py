@@ -5,9 +5,10 @@
 #   {"t": "mine", "x", "y"}        -- sits on ground, y resolved at load
 #   {"t": "saw", "x", "y0", "y1", "sp"} -- oscillating blade (absolute y)
 
+import array
 import math
 
-LEVEL_COUNT = 10
+LEVEL_COUNT = 20
 
 # 256-step sin LUT (allocated once at import) so hazard oscillation avoids the
 # per-frame math.sin transcendental. This WASM build's gc.collect() is broken,
@@ -18,6 +19,10 @@ _SIN = [0] * 256
 for _i in range(256):
     _SIN[_i] = int(math.sin(_i * 0.02454369260617026) * 256)
 del _i
+
+# Sentinel stored in the flat hazard array for an unresolved (None) hazard y.
+# Real ground y values are >= 0, so anything below -1e8 marks "no ground".
+_HZ_NONE = -1.0e9
 
 
 def _ground_at_raw(points, gaps, x):
@@ -216,6 +221,82 @@ def _ensure_kickers(points, gaps, hazards, finish):
         h["x"] = hx
 
 
+def _pack(level):
+    """Pack a built level dict into a compact tuple for resident storage.
+
+    The WASM heap is tight (520 KB SRAM, ~200-250 KB MicroPython heap) and
+    gc.collect() is broken, so every transient object leaks. Holding 20 full
+    level dicts -- each with a list of float-tuples for points/gaps and a
+    list of hazard dicts -- uses too much resident memory and starves the
+    per-call get_level() allocations during long sessions. This stores points,
+    gaps AND hazards as flat array('f') (4 bytes/float) and the level as one
+    tuple; get_level() rebuilds the dicts/lists on demand (they are transient).
+
+    Hazards are stored flat: [count, then per hazard (type,x,a,b,c) ...] where
+    type 0=spike (a=w, b=y), 1=mine (a=y), 2=saw (a=y0, b=y1, c=sp). A None
+    hazard y is stored as the _HZ_NONE sentinel (ground-mounted hazards over a
+    gap resolve to None at build time).
+    """
+    hz = array.array("f")
+    hz.append(float(len(level["hazards"])))
+    for h in level["hazards"]:
+        t = h["t"]
+        if t == "spike":
+            y = h["y"]
+            hz.append(0.0)
+            hz.append(float(h["x"]))
+            hz.append(float(h["w"]))
+            hz.append(float(y) if y is not None else _HZ_NONE)
+            hz.append(0.0)
+        elif t == "mine":
+            y = h["y"]
+            hz.append(1.0)
+            hz.append(float(h["x"]))
+            hz.append(float(y) if y is not None else _HZ_NONE)
+            hz.append(0.0)
+            hz.append(0.0)
+        else:  # saw
+            hz.append(2.0)
+            hz.append(float(h["x"]))
+            hz.append(float(h["y0"]))
+            hz.append(float(h["y1"]))
+            hz.append(float(h["sp"]))
+    pts = array.array("f")
+    for px, py in level["points"]:
+        pts.append(float(px))
+        pts.append(float(py))
+    gaps = array.array("f")
+    for a, b in level["gaps"]:
+        gaps.append(float(a))
+        gaps.append(float(b))
+    return (
+        level["name"], pts, gaps, hz,
+        level["finish"], level["par"], level["width"], level["spawn_x"],
+    )
+
+
+def _hazards_from_flat(hz):
+    """Rebuild a list of hazard dicts from a packed flat hazard array."""
+    nh = int(hz[0])
+    out = []
+    for i in range(nh):
+        base = 1 + i * 5
+        t = int(hz[base])
+        x = hz[base + 1]
+        a = hz[base + 2]
+        b = hz[base + 3]
+        c = hz[base + 4]
+        if t == 0:  # spike
+            y = None if b < -1.0e8 else b
+            out.append({"t": "spike", "x": x, "w": int(a), "y": y})
+        elif t == 1:  # mine
+            y = None if a < -1.0e8 else a
+            out.append({"t": "mine", "x": x, "y": y})
+        else:  # saw
+            out.append({"t": "saw", "x": x, "y0": a, "y1": b, "sp": c})
+    return out
+
+
 def _mk(name, points, gaps, hazards, finish, par):
     points = [(float(px), float(py)) for px, py in points]
     gaps = [(float(a), float(b)) for a, b in gaps]
@@ -238,7 +319,7 @@ def _mk(name, points, gaps, hazards, finish, par):
         if h["t"] in ("spike", "mine"):
             gy = ground_at(level, h["x"])
             h["y"] = float(gy) if gy is not None else None
-    return level
+    return _pack(level)
 
 
 _LEVELS = [
@@ -408,23 +489,249 @@ _LEVELS = [
         1500,
         (48, 64),
     ),
+    _mk(
+        "CANYON RUN",
+        [(0, 100), (140, 100), (185, 72), (225, 72), (285, 98), (360, 100),
+         (405, 76), (445, 76), (515, 98), (590, 100), (635, 70), (675, 70),
+         (745, 98), (830, 100), (875, 80), (915, 80), (985, 100),
+         (1080, 100), (1125, 74), (1165, 74), (1235, 98), (1340, 100),
+         (1450, 100), (1520, 100)],
+        [(225, 285), (445, 515), (675, 745), (915, 985), (1165, 1235)],
+        [
+            {"t": "spike", "x": 300, "w": 12},
+            {"t": "mine", "x": 545},
+            {"t": "saw", "x": 790, "y0": 62, "y1": 96, "sp": 2.4},
+            {"t": "mine", "x": 1010},
+            {"t": "saw", "x": 1290, "y0": 64, "y1": 96, "sp": 2.6},
+        ],
+        1480,
+        (50, 66),
+    ),
+    _mk(
+        "SPIKE CANYON",
+        [(0, 100), (130, 100), (175, 70), (215, 70), (275, 98), (350, 100),
+         (390, 74), (435, 74), (505, 98), (580, 100), (620, 72), (665, 72),
+         (735, 98), (820, 100), (860, 78), (905, 78), (975, 100),
+         (1070, 100), (1110, 76), (1155, 76), (1225, 98), (1330, 100),
+         (1400, 100), (1470, 100)],
+        [(215, 275), (435, 505), (665, 735), (905, 975), (1155, 1225)],
+        [
+            {"t": "spike", "x": 290, "w": 12},
+            {"t": "mine", "x": 545},
+            {"t": "saw", "x": 790, "y0": 60, "y1": 96, "sp": 2.6},
+            {"t": "mine", "x": 1010},
+            {"t": "saw", "x": 1290, "y0": 62, "y1": 96, "sp": 2.8},
+        ],
+        1470,
+        (52, 68),
+    ),
+    _mk(
+        "SAW MINES",
+        [(0, 100), (130, 100), (175, 72), (215, 72), (275, 98), (350, 100),
+         (390, 76), (435, 76), (505, 98), (580, 100), (620, 70), (665, 70),
+         (735, 98), (820, 100), (860, 80), (905, 80), (975, 100),
+         (1070, 100), (1110, 74), (1155, 74), (1225, 98), (1330, 100),
+         (1400, 100), (1470, 100)],
+        [(215, 275), (435, 505), (665, 735), (905, 975), (1155, 1225)],
+        [
+            {"t": "mine", "x": 300},
+            {"t": "saw", "x": 545, "y0": 58, "y1": 96, "sp": 2.8},
+            {"t": "mine", "x": 790},
+            {"t": "saw", "x": 1010, "y0": 60, "y1": 96, "sp": 3.0},
+            {"t": "mine", "x": 1290},
+            {"t": "saw", "x": 1400, "y0": 62, "y1": 96, "sp": 3.2},
+        ],
+        1470,
+        (54, 70),
+    ),
+    _mk(
+        "DUSK DRIFT",
+        [(0, 100), (130, 100), (175, 74), (215, 74), (275, 98), (350, 100),
+         (390, 78), (435, 78), (505, 98), (580, 100), (620, 72), (665, 72),
+         (735, 98), (820, 100), (860, 76), (905, 76), (975, 100),
+         (1070, 100), (1110, 78), (1155, 78), (1225, 98), (1330, 100),
+         (1400, 100), (1470, 100), (1500, 100)],
+        [(215, 275), (435, 505), (665, 735), (905, 975), (1155, 1225)],
+        [
+            {"t": "spike", "x": 290, "w": 12},
+            {"t": "mine", "x": 545},
+            {"t": "saw", "x": 790, "y0": 62, "y1": 96, "sp": 2.6},
+            {"t": "mine", "x": 1010},
+            {"t": "saw", "x": 1290, "y0": 64, "y1": 96, "sp": 3.0},
+        ],
+        1500,
+        (56, 72),
+    ),
+    _mk(
+        "RIDGE RUNNER",
+        [(0, 100), (130, 100), (175, 72), (215, 72), (275, 98), (350, 100),
+         (390, 76), (435, 76), (505, 98), (580, 100), (620, 70), (665, 70),
+         (735, 98), (820, 100), (860, 80), (905, 80), (975, 100),
+         (1070, 100), (1110, 74), (1155, 74), (1225, 98), (1330, 100),
+         (1400, 100), (1470, 100), (1540, 100)],
+        [(215, 275), (435, 505), (665, 735), (905, 975), (1155, 1225)],
+        [
+            {"t": "spike", "x": 290, "w": 12},
+            {"t": "mine", "x": 545},
+            {"t": "saw", "x": 790, "y0": 60, "y1": 96, "sp": 2.8},
+            {"t": "mine", "x": 1010},
+            {"t": "saw", "x": 1290, "y0": 62, "y1": 96, "sp": 3.0},
+        ],
+        1540,
+        (58, 74),
+    ),
+    _mk(
+        "GAP GRIND",
+        [(0, 100), (120, 100), (165, 74), (205, 74), (265, 98), (340, 100),
+         (385, 76), (425, 76), (495, 98), (570, 100), (615, 70), (655, 70),
+         (725, 98), (810, 100), (855, 80), (895, 80), (965, 100),
+         (1060, 100), (1105, 72), (1145, 72), (1215, 98), (1320, 100),
+         (1430, 100), (1540, 100), (1620, 100)],
+        [(205, 265), (425, 495), (655, 725), (895, 965), (1145, 1215)],
+        [
+            {"t": "spike", "x": 300, "w": 12},
+            {"t": "mine", "x": 545},
+            {"t": "saw", "x": 790, "y0": 60, "y1": 96, "sp": 3.0},
+            {"t": "mine", "x": 1010},
+            {"t": "saw", "x": 1290, "y0": 64, "y1": 96, "sp": 3.2},
+            {"t": "spike", "x": 1460, "w": 12},
+        ],
+        1590,
+        (60, 76),
+    ),
+    _mk(
+        "NIGHT CHASE",
+        [(0, 100), (130, 100), (175, 72), (215, 72), (275, 98), (350, 100),
+         (390, 76), (435, 76), (505, 98), (580, 100), (620, 70), (665, 70),
+         (735, 98), (820, 100), (860, 78), (905, 78), (975, 100),
+         (1070, 100), (1110, 74), (1155, 74), (1225, 98), (1330, 100),
+         (1400, 100), (1470, 100), (1540, 100), (1600, 100)],
+        [(215, 275), (435, 505), (665, 735), (905, 975), (1155, 1225)],
+        [
+            {"t": "spike", "x": 290, "w": 12},
+            {"t": "mine", "x": 545},
+            {"t": "saw", "x": 790, "y0": 62, "y1": 96, "sp": 3.0},
+            {"t": "mine", "x": 1010},
+            {"t": "saw", "x": 1290, "y0": 64, "y1": 96, "sp": 3.2},
+            {"t": "spike", "x": 1460, "w": 12},
+        ],
+        1600,
+        (62, 78),
+    ),
+    _mk(
+        "STORM SPRINT",
+        [(0, 100), (130, 100), (175, 74), (215, 74), (275, 98), (350, 100),
+         (390, 78), (435, 78), (505, 98), (580, 100), (620, 72), (665, 72),
+         (735, 98), (820, 100), (860, 80), (905, 80), (975, 100),
+         (1070, 100), (1110, 76), (1155, 76), (1225, 98), (1330, 100),
+         (1400, 100), (1470, 100), (1540, 100), (1600, 100), (1640, 100)],
+        [(215, 275), (435, 505), (665, 735), (905, 975), (1155, 1225)],
+        [
+            {"t": "spike", "x": 290, "w": 12},
+            {"t": "mine", "x": 545},
+            {"t": "saw", "x": 790, "y0": 62, "y1": 96, "sp": 3.2},
+            {"t": "mine", "x": 1010},
+            {"t": "saw", "x": 1290, "y0": 66, "y1": 96, "sp": 3.4},
+            {"t": "spike", "x": 1460, "w": 12},
+        ],
+        1640,
+        (64, 80),
+    ),
+    _mk(
+        "FINAL FURY",
+        [(0, 100), (130, 100), (175, 72), (215, 72), (275, 98), (350, 100),
+         (390, 76), (435, 76), (505, 98), (580, 100), (620, 70), (665, 70),
+         (735, 98), (820, 100), (860, 78), (905, 78), (975, 100),
+         (1070, 100), (1110, 74), (1155, 74), (1225, 98), (1330, 100),
+         (1400, 100), (1470, 100), (1540, 100), (1600, 100),
+         (1650, 100), (1700, 100)],
+        [(215, 275), (435, 505), (665, 735), (905, 975), (1155, 1225)],
+        [
+            {"t": "spike", "x": 290, "w": 12},
+            {"t": "mine", "x": 545},
+            {"t": "saw", "x": 790, "y0": 64, "y1": 96, "sp": 3.4},
+            {"t": "mine", "x": 1010},
+            {"t": "saw", "x": 1290, "y0": 66, "y1": 96, "sp": 3.6},
+            {"t": "spike", "x": 1460, "w": 12},
+            {"t": "mine", "x": 1600},
+        ],
+        1700,
+        (66, 82),
+    ),
+    _mk(
+        "BY THE SEAT",
+        [(0, 100), (130, 100), (175, 74), (215, 74), (275, 98), (350, 100),
+         (390, 78), (435, 78), (505, 98), (580, 100), (620, 72), (665, 72),
+         (735, 98), (820, 100), (860, 80), (905, 80), (975, 100),
+         (1070, 100), (1110, 76), (1155, 76), (1225, 98), (1330, 100),
+         (1400, 100), (1470, 100), (1540, 100), (1600, 100),
+         (1650, 100), (1700, 100), (1760, 100)],
+        [(215, 275), (435, 505), (665, 735), (905, 975), (1155, 1225)],
+        [
+            {"t": "spike", "x": 290, "w": 12},
+            {"t": "mine", "x": 545},
+            {"t": "saw", "x": 790, "y0": 64, "y1": 96, "sp": 3.6},
+            {"t": "mine", "x": 1010},
+            {"t": "saw", "x": 1290, "y0": 68, "y1": 96, "sp": 3.8},
+            {"t": "spike", "x": 1460, "w": 12},
+            {"t": "mine", "x": 1620},
+        ],
+        1760,
+        (68, 84),
+    ),
 ]
+
+
+# Flatten the 20 packed level tuples into three shared flat arrays plus a
+# compact index, then drop the per-level tuples/arrays. This minimizes
+# resident object overhead (3 arrays + one index list instead of 20 tuples +
+# 60 arrays) so all 20 levels fit in the tight WASM heap alongside the
+# per-frame render allocations. gc.collect() is broken, but del drops the
+# refcounts so the per-level objects are reclaimed.
+def _flatten_levels():
+    pt = array.array("f")
+    gp = array.array("f")
+    hz = array.array("f")
+    idx = []
+    for (name, pts, gaps, h, finish, par, width, spawn_x) in _LEVELS:
+        poff = len(pt) // 2
+        pt.extend(pts)
+        goff = len(gp) // 2
+        gp.extend(gaps)
+        hoff = len(hz)
+        nh = int(h[0])
+        hz.extend(h)
+        idx.append((name, poff, len(pts) // 2, goff, len(gaps) // 2,
+                    hoff, nh, finish, par, width, spawn_x))
+    return pt, gp, hz, idx
+
+
+_PT_ALL, _GP_ALL, _HZ_ALL, _LEVEL_INDEX = _flatten_levels()
+del _LEVELS
 
 
 def get_level(index):
     index = max(0, min(LEVEL_COUNT - 1, int(index)))
-    # Return a fresh shallow copy so runtime tweaks never leak across reloads.
-    src = _LEVELS[index]
+    # Read this level's slice of the shared flat arrays and rebuild the
+    # dicts/lists the physics/render code expects. Fresh objects every call
+    # so runtime tweaks never leak across reloads.
+    (name, poff, pcnt, goff, gcnt, hoff, nh,
+     finish, par, width, spawn_x) = _LEVEL_INDEX[index]
+    sp = _PT_ALL[poff:poff + pcnt * 2]
+    sg = _GP_ALL[goff:goff + gcnt * 2]
+    sh = _HZ_ALL[hoff:hoff + 1 + nh * 5]
+    points = [(sp[i], sp[i + 1]) for i in range(0, len(sp), 2)]
+    gaplist = [(sg[i], sg[i + 1]) for i in range(0, len(sg), 2)]
     lvl = {
         "index": index,
-        "name": src["name"],
-        "points": list(src["points"]),
-        "gaps": [tuple(g) for g in src["gaps"]],
-        "hazards": [dict(h) for h in src["hazards"]],
-        "finish": src["finish"],
-        "par": src["par"],
-        "width": src["width"],
-        "spawn_x": src["spawn_x"],
+        "name": name,
+        "points": points,
+        "gaps": gaplist,
+        "hazards": _hazards_from_flat(sh),
+        "finish": finish,
+        "par": par,
+        "width": width,
+        "spawn_x": spawn_x,
     }
     # Precompute the integer-x ground-top table so per-frame physics lookups
     # are O(1) instead of an O(points+gaps) scan.
