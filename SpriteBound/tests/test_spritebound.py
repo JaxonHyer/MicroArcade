@@ -231,9 +231,11 @@ class TestLevels(SpriteBoundTestCase):
             for a, b in zip(tops, tops[1:]):
                 self.assertLessEqual(
                     a - b, 50, "unreachable gap %d in %s" % (a - b, stage["name"]))
-            # Spawn rests exactly on the first platform.
+            # Spawn rests exactly on the first platform, fully within its x-range.
             first = max(stage["plats"], key=lambda p: p[1])
             self.assertEqual(first[1], sy + 14)
+            self.assertGreaterEqual(sx, first[0], "spawn x off platform in %s" % stage["name"])
+            self.assertLessEqual(sx + 12, first[0] + first[2], "spawn x off platform in %s" % stage["name"])
             # Flag stands on some platform top, fully on that platform.
             fx, fy = stage["flag"]
             self.assertTrue(

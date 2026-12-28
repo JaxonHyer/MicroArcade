@@ -154,7 +154,7 @@ STAGES = (
         "bg": STAGE_BGS[2],
         "tiles": STAGE_TILESET[2],
         "hint": "STOMP OR DODGE!",
-        "spawn": (60, 96),
+        "spawn": (58, 96),
         "plats": (
             (44, 110, 40, "n"),
             (88, 86, 24, "n"),
@@ -186,7 +186,7 @@ STAGES = (
         "bg": STAGE_BGS[3],
         "tiles": STAGE_TILESET[3],
         "hint": 'LEAP THE MOON!',
-        "spawn": (60, 96),
+        "spawn": (34, 96),
         "plats": (
             (24, 110, 32, 'n'),
             (78, 84, 28, 'n'),
@@ -235,7 +235,7 @@ STAGES = (
         "bg": STAGE_BGS[4],
         "tiles": STAGE_TILESET[4],
         "hint": 'SWIM THE CAVES!',
-        "spawn": (80, 96),
+        "spawn": (40, 96),
         "plats": (
             (28, 110, 36, 'n'),
             (82, 90, 32, 'n'),
@@ -284,7 +284,7 @@ STAGES = (
         "bg": STAGE_BGS[5],
         "tiles": STAGE_TILESET[5],
         "hint": 'BRAVE THE EMBER!',
-        "spawn": (40, 96),
+        "spawn": (30, 96),
         "plats": (
             (16, 110, 40, 'n'),
             (86, 80, 36, 'n'),
@@ -334,7 +334,7 @@ STAGES = (
         "bg": STAGE_BGS[6],
         "tiles": STAGE_TILESET[6],
         "hint": 'SKATE THE FROST!',
-        "spawn": (40, 96),
+        "spawn": (28, 96),
         "plats": (
             (16, 110, 36, 'n'),
             (74, 80, 32, 'n'),
@@ -378,7 +378,7 @@ STAGES = (
         "bg": STAGE_BGS[7],
         "tiles": STAGE_TILESET[7],
         "hint": 'CLIMB THE JADE!',
-        "spawn": (48, 96),
+        "spawn": (14, 96),
         "plats": (
             (8, 110, 24, 'n'),
             (94, 84, 32, 'n'),
@@ -421,7 +421,7 @@ STAGES = (
         "bg": STAGE_BGS[8],
         "tiles": STAGE_TILESET[8],
         "hint": 'DRIFT THE LAKE!',
-        "spawn": (48, 96),
+        "spawn": (18, 96),
         "plats": (
             (12, 110, 24, 'n'),
             (78, 84, 24, 'n'),
@@ -465,7 +465,7 @@ STAGES = (
         "bg": STAGE_BGS[9],
         "tiles": STAGE_TILESET[9],
         "hint": 'DIVE THE ONYX!',
-        "spawn": (40, 96),
+        "spawn": (34, 96),
         "plats": (
             (20, 110, 40, 'n'),
             (70, 86, 36, 'n'),
@@ -512,7 +512,7 @@ STAGES = (
         "bg": STAGE_BGS[10],
         "tiles": STAGE_TILESET[10],
         "hint": 'FIND THE PEARL!',
-        "spawn": (48, 96),
+        "spawn": (40, 96),
         "plats": (
             (24, 110, 44, 'n'),
             (90, 84, 28, 'n'),
@@ -558,7 +558,7 @@ STAGES = (
         "bg": STAGE_BGS[11],
         "tiles": STAGE_TILESET[11],
         "hint": 'MINE THE QUARTZ!',
-        "spawn": (30, 96),
+        "spawn": (22, 96),
         "plats": (
             (12, 110, 32, 'n'),
             (70, 84, 44, 'n'),
@@ -606,7 +606,7 @@ STAGES = (
         "bg": STAGE_BGS[12],
         "tiles": STAGE_TILESET[12],
         "hint": 'RUMMAGE RUINS!',
-        "spawn": (80, 96),
+        "spawn": (16, 96),
         "plats": (
             (8, 110, 28, 'n'),
             (94, 84, 32, 'n'),
@@ -649,7 +649,7 @@ STAGES = (
         "bg": STAGE_BGS[13],
         "tiles": STAGE_TILESET[13],
         "hint": 'TRAMPLE THE SAND!',
-        "spawn": (58, 96),
+        "spawn": (32, 96),
         "plats": (
             (20, 110, 36, 'n'),
             (74, 90, 24, 'n'),
@@ -695,7 +695,7 @@ STAGES = (
         "bg": STAGE_BGS[14],
         "tiles": STAGE_TILESET[14],
         "hint": 'RIDE THE TIDES!',
-        "spawn": (60, 96),
+        "spawn": (24, 96),
         "plats": (
             (8, 110, 44, 'n'),
             (90, 90, 28, 'n'),
@@ -743,7 +743,7 @@ STAGES = (
         "bg": STAGE_BGS[15],
         "tiles": STAGE_TILESET[15],
         "hint": 'ESCAPE THE VAULT!',
-        "spawn": (70, 96),
+        "spawn": (26, 96),
         "plats": (
             (20, 110, 24, 'n'),
             (78, 82, 32, 'n'),
@@ -792,7 +792,7 @@ STAGES = (
         "bg": STAGE_BGS[16],
         "tiles": STAGE_TILESET[16],
         "hint": 'DESCEND THE ABYSS!',
-        "spawn": (70, 96),
+        "spawn": (34, 96),
         "plats": (
             (28, 110, 24, 'n'),
             (82, 84, 44, 'n'),
@@ -840,7 +840,7 @@ STAGES = (
         "bg": STAGE_BGS[17],
         "tiles": STAGE_TILESET[17],
         "hint": 'FLY THE CLOUDS!',
-        "spawn": (60, 96),
+        "spawn": (38, 96),
         "plats": (
             (24, 110, 40, 'n'),
             (82, 82, 32, 'n'),
@@ -887,7 +887,7 @@ STAGES = (
         "bg": STAGE_BGS[18],
         "tiles": STAGE_TILESET[18],
         "hint": 'SURVIVE THE INFERNO!',
-        "spawn": (80, 96),
+        "spawn": (34, 96),
         "plats": (
             (20, 110, 40, 'n'),
             (82, 82, 24, 'n'),
@@ -931,7 +931,7 @@ STAGES = (
         "bg": STAGE_BGS[19],
         "tiles": STAGE_TILESET[19],
         "hint": 'WANDER THE MAZE!',
-        "spawn": (48, 96),
+        "spawn": (28, 96),
         "plats": (
             (12, 110, 44, 'n'),
             (82, 90, 24, 'n'),
@@ -976,7 +976,7 @@ STAGES = (
         "bg": STAGE_BGS[20],
         "tiles": STAGE_TILESET[20],
         "hint": 'SHIP THE NIGHT!',
-        "spawn": (60, 96),
+        "spawn": (20, 96),
         "plats": (
             (8, 110, 36, 'n'),
             (86, 84, 42, 'n'),
@@ -1020,7 +1020,7 @@ STAGES = (
         "bg": STAGE_BGS[21],
         "tiles": STAGE_TILESET[21],
         "hint": 'REST AT THE OASIS!',
-        "spawn": (70, 96),
+        "spawn": (28, 96),
         "plats": (
             (12, 110, 44, 'n'),
             (78, 90, 32, 'n'),
@@ -1067,7 +1067,7 @@ STAGES = (
         "bg": STAGE_BGS[22],
         "tiles": STAGE_TILESET[22],
         "hint": 'PLOUGH THE PLUM!',
-        "spawn": (58, 96),
+        "spawn": (32, 96),
         "plats": (
             (20, 110, 36, 'n'),
             (90, 86, 36, 'n'),
